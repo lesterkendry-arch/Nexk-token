@@ -79,6 +79,12 @@ service cloud.firestore {
     match /walletSettings/{document=**} {
       allow read, write: if false;
     }
+    match /privateGameContent/{document=**} {
+      allow read, write: if false;
+    }
+    match /privateGameGateAttempts/{document=**} {
+      allow read, write: if false;
+    }
     match /{document=**} {
       allow read, write: if false;
     }
