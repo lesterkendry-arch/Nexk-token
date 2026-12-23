@@ -188,65 +188,6 @@
             font-size: clamp(24px, 5vw, 34px);
             margin-bottom: 8px;
         }
-        .private-game-shell {
-            margin: 16px auto 0;
-            padding: clamp(18px, 4vw, 28px);
-            border: 1px solid #294361;
-            border-radius: 16px;
-            background: rgba(13, 35, 62, .94);
-            box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
-        }
-        .private-game-form { display: grid; gap: 12px; margin-top: 20px; }
-        .private-game-form label { color: #d7e5f6; font-weight: 700; }
-        .private-game-form input {
-            width: 100%;
-            min-height: 48px;
-            padding: 12px 14px;
-            border: 1px solid #476486;
-            border-radius: 10px;
-            background: #081426;
-            color: #f7fbff;
-            font: inherit;
-        }
-        .private-game-form input:focus-visible,
-        .private-game-form button:focus-visible,
-        .private-game-exit:focus-visible,
-        .private-game-empty button:focus-visible {
-            outline: 3px solid #38bdf8;
-            outline-offset: 2px;
-        }
-        .private-game-form button,
-        .private-game-empty button {
-            min-height: 46px;
-            padding: 10px 16px;
-            border: 0;
-            border-radius: 10px;
-            background: #38bdf8;
-            color: #07111f;
-            font: inherit;
-            font-weight: 800;
-            cursor: pointer;
-        }
-        .private-game-form button:disabled { opacity: .62; cursor: wait; }
-        .private-game-status { min-height: 1.5em; color: #fda4af; }
-        .private-game-empty {
-            margin-top: 16px;
-            padding: 16px;
-            border: 1px solid #365879;
-            border-radius: 12px;
-            background: #0a1a2d;
-            color: #d7e5f6;
-        }
-        .private-game-empty ol { padding-left: 22px; line-height: 1.7; overflow-wrap: anywhere; }
-        .private-game-frame {
-            display: block;
-            width: 100%;
-            min-height: min(72vh, 780px);
-            margin-top: 16px;
-            border: 1px solid #365879;
-            border-radius: 12px;
-            background: #fff;
-        }
         .games-copy {
             color: #b8c7dc;
             line-height: 1.55;
@@ -1524,6 +1465,7 @@
         }
         .chart-container iframe { width: 100%; height: 100%; border: none; }
     </style>
+    <link rel="stylesheet" href="./fraud-center.css">
 </head>
 <body>
 
@@ -1535,34 +1477,7 @@
         </div>
     </div>
     <div id="gamesPlaceholder" aria-hidden="true">
-        <section id="privateGameView" class="games-panel" aria-labelledby="privateGameTitle" aria-hidden="true" style="display: none;">
-            <header class="game-screen-header">
-                <button id="privateGameExit" class="game-back-button" type="button">Salir</button>
-                <h1 id="privateGameTitle" class="games-heading">Acceso privado</h1>
-            </header>
-            <div class="private-game-shell">
-                <h2>Contenido privado</h2>
-                <p class="games-copy">Ingresa las dos contraseñas, una después de la otra.</p>
-                <form id="privateGamePasswordForm" class="private-game-form">
-                    <label id="privateGamePasswordLabel" for="privateGamePassword">Primera contraseña</label>
-                    <input id="privateGamePassword" type="password" autocomplete="current-password" maxlength="256" required>
-                    <button id="privateGamePasswordSubmit" type="submit">Continuar</button>
-                </form>
-                <p id="privateGameAccessStatus" class="private-game-status" role="status" aria-live="polite"></p>
-                <div id="privateGameEmpty" class="private-game-empty" hidden>
-                    <h2>Acceso confirmado</h2>
-                    <p>El espacio está vacío. Para añadir el HTML sin ponerlo en el repositorio público, guárdalo en Firebase:</p>
-                    <ol>
-                        <li>Abre Firestore Database en el proyecto nexk-131a4.</li>
-                        <li>Crea la colección <strong>privateGameContent</strong> y el documento <strong>page</strong>.</li>
-                        <li>Añade el campo <strong>html</strong> de tipo string y pega allí el contenido.</li>
-                    </ol>
-                    <p>El contenido se entrega solo después de validar las contraseñas y se muestra en un marco aislado.</p>
-                    <button id="privateGameReloadContent" type="button">Comprobar contenido</button>
-                </div>
-                <iframe id="privateGameFrame" class="private-game-frame" title="Contenido privado" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
-            </div>
-        </section>
+        <div id="fraudCenterMount" hidden style="display: none;"></div>
         <section id="gamesHomeView" class="games-panel games-catalog" aria-labelledby="gamesHomeTitle">
             <h1 id="gamesHomeTitle" class="games-heading">Juegos</h1>
             <div class="games-practice-summary" aria-label="Saldo real de Cartera">
@@ -2404,151 +2319,12 @@
       let nexAuthReadyResolved = false;
       const nexAuthReady = new Promise((resolve) => { resolveNexAuthReady = resolve; });
 
-      let privateGamePasswordStep = "first";
-
-      async function limpiarAccesoPrivadoJuego() {
-          try {
-              await fetch("/api/game-gate", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  cache: "no-store",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ action: "logout" }),
-              });
-          } catch {}
-      }
-
-      function resetearVistaJuegoPrivado() {
-          const frame = document.getElementById("privateGameFrame");
-          frame.src = "about:blank";
-          frame.hidden = true;
-          document.getElementById("privateGameEmpty").hidden = true;
-          document.getElementById("privateGamePasswordForm").hidden = false;
-          document.getElementById("privateGameAccessStatus").textContent = "";
-          document.getElementById("privateGamePassword").value = "";
-          document.getElementById("privateGamePasswordLabel").textContent = "Primera contraseña";
-          document.getElementById("privateGamePasswordSubmit").textContent = "Continuar";
-          privateGamePasswordStep = "first";
-      }
-
-      async function abrirVistaJuegoPrivado() {
-          await limpiarAccesoPrivadoJuego();
-          resetearVistaJuegoPrivado();
-          window.nexPortalMode = "private-game";
-          window.nexPortalSection = "game";
-          window.nexPortalGameView = "private";
-          document.getElementById("entryGate").style.display = "none";
-          document.querySelector(".top-bar").style.display = "none";
-          document.getElementById("welcomeSection").style.display = "none";
-          document.getElementById("appContent").style.display = "none";
-          document.getElementById("gamesPlaceholder").style.display = "block";
-          document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "false");
-          document.getElementById("gamesBottomNav").style.display = "grid";
-          document.getElementById("gamesHomeView").style.display = "none";
-          document.getElementById("minesweeperGameView").style.display = "none";
-          document.getElementById("minesweeperGameView").setAttribute("aria-hidden", "true");
-          document.getElementById("aviatorGameView").style.display = "none";
-          document.getElementById("aviatorGameView").setAttribute("aria-hidden", "true");
-          document.getElementById("walletView").style.display = "none";
-          document.getElementById("privateGameView").style.display = "block";
-          document.getElementById("privateGameView").setAttribute("aria-hidden", "false");
-          actualizarNavegacionPortal("game");
-          document.getElementById("privateGamePassword").focus();
-      }
-
-      async function comprobarContenidoJuegoPrivado() {
-          const status = document.getElementById("privateGameAccessStatus");
-          status.textContent = "";
-          try {
-              const response = await fetch("/api/private-game", {
-                  method: "GET",
-                  credentials: "same-origin",
-                  cache: "no-store",
-                  headers: { "Accept": "text/html" },
-              });
-              const body = await response.text();
-              if (response.status === 404) {
-                  document.getElementById("privateGamePasswordForm").hidden = true;
-                  document.getElementById("privateGameEmpty").hidden = false;
-                  return;
-              }
-              if (response.status === 401) {
-                  resetearVistaJuegoPrivado();
-                  status.textContent = "La sesión privada venció. Ingresa las contraseñas otra vez.";
-                  return;
-              }
-              if (!response.ok) {
-                  let message = "No se pudo comprobar el contenido.";
-                  try { message = JSON.parse(body).error || message; } catch {}
-                  throw new Error(message);
-              }
-              const frame = document.getElementById("privateGameFrame");
-              const isolatedDocument = new DOMParser().parseFromString(body, "text/html");
-              const contentPolicy = document.createElement("meta");
-              contentPolicy.httpEquiv = "Content-Security-Policy";
-              contentPolicy.content = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
-              isolatedDocument.head.prepend(contentPolicy);
-              frame.srcdoc = `<!doctype html>${isolatedDocument.documentElement.outerHTML}`;
-              frame.hidden = false;
-              document.getElementById("privateGamePasswordForm").hidden = true;
-              document.getElementById("privateGameEmpty").hidden = true;
-              status.textContent = "";
-          } catch (error) {
-              status.textContent = error.message || "No se pudo comprobar el contenido.";
-          }
-      }
-
-      document.getElementById("privateGamePasswordForm").addEventListener("submit", async (event) => {
-          event.preventDefault();
-          const input = document.getElementById("privateGamePassword");
-          const submit = document.getElementById("privateGamePasswordSubmit");
-          const status = document.getElementById("privateGameAccessStatus");
-          const password = input.value;
-          input.value = "";
-          submit.disabled = true;
-          status.textContent = "";
-          try {
-              const response = await fetch("/api/game-gate", {
-                  method: "POST",
-                  credentials: "same-origin",
-                  cache: "no-store",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ step: privateGamePasswordStep, password }),
-              });
-              const result = await response.json().catch(() => ({}));
-              if (!response.ok) throw new Error(result.error || "No se pudo validar la contraseña.");
-              if (privateGamePasswordStep === "first") {
-                  privateGamePasswordStep = "second";
-                  document.getElementById("privateGamePasswordLabel").textContent = "Segunda contraseña";
-                  input.focus();
-                  return;
-              }
-              await comprobarContenidoJuegoPrivado();
-          } catch (error) {
-              status.textContent = error.message || "No se pudo validar la contraseña.";
-              input.focus();
-          } finally {
-              submit.disabled = false;
-          }
-      });
-
-      document.getElementById("privateGameReloadContent").addEventListener("click", comprobarContenidoJuegoPrivado);
-      document.getElementById("privateGameExit").addEventListener("click", async () => {
-          await limpiarAccesoPrivadoJuego();
-          resetearVistaJuegoPrivado();
-          window.nexPortalMode = null;
-          window.nexPortalSection = null;
-          document.getElementById("privateGameView").style.display = "none";
-          document.getElementById("privateGameView").setAttribute("aria-hidden", "true");
-          document.getElementById("gamesPlaceholder").style.display = "none";
-          document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "true");
-          document.getElementById("gamesBottomNav").style.display = "none";
-          mostrarPuertaEntrada();
-      });
-
       function mostrarPuertaEntrada() {
-          document.getElementById("privateGameView").style.display = "none";
-          document.getElementById("privateGameView").setAttribute("aria-hidden", "true");
+          const fraudCenter = document.getElementById("fraudCenterMount");
+          if (fraudCenter) {
+              fraudCenter.hidden = true;
+              fraudCenter.style.display = "none";
+          }
           document.getElementById('entryGate').style.display = 'flex';
           document.getElementById('gamesPlaceholder').style.display = 'none';
           document.getElementById('gamesPlaceholder').setAttribute('aria-hidden', 'true');
@@ -2606,8 +2382,6 @@
       }
 
       window.mostrarAccesoNormal = async function() {
-          await limpiarAccesoPrivadoJuego();
-          resetearVistaJuegoPrivado();
           const currentUser = auth.currentUser || (!nexAuthReadyResolved ? await nexAuthReady : null);
           window.nexPortalMode = 'tokens';
           if (currentUser || tieneSesionDeBilletera()) {
@@ -3509,8 +3283,11 @@
           document.getElementById('gamesPlaceholder').style.display = 'block';
           document.getElementById('gamesPlaceholder').setAttribute('aria-hidden', 'false');
           document.getElementById('gamesBottomNav').style.display = 'grid';
-          document.getElementById('privateGameView').style.display = 'none';
-          document.getElementById('privateGameView').setAttribute('aria-hidden', 'true');
+          const fraudCenter = document.getElementById('fraudCenterMount');
+          if (fraudCenter) {
+              fraudCenter.hidden = true;
+              fraudCenter.style.display = 'none';
+          }
           const showingMinesweeper = section === 'game' && window.nexPortalGameView === 'minesweeper';
           const showingAviator = section === 'game' && window.nexPortalGameView === 'aviator';
           document.getElementById('gamesHomeView').style.display =
@@ -3536,9 +3313,7 @@
 
       window.abrirSeccionPortal = async function(section) {
           if (!['game', 'wallet'].includes(section)) return;
-          if (section === 'game') return abrirVistaJuegoPrivado();
-          await limpiarAccesoPrivadoJuego();
-          resetearVistaJuegoPrivado();
+          if (section === 'game') return window.abrirCentroAlertas?.();
           if (section === 'tokens') return window.mostrarAccesoNormal();
           window.nexPortalGameView = 'catalog';
           document.getElementById('entryGateError').hidden = true;
@@ -4469,7 +4244,7 @@
           nexAuthReadyResolved = true;
           resolveNexAuthReady(user || null);
         }
-        if (window.nexPortalMode === 'private-game') return;
+        if (window.nexPortalMode === 'fraud-center') return;
         if (user) {
           await registrarOActualizarUsuarioDB(user, user.providerData?.[0]?.providerId || 'email');
           if (auth.currentUser?.uid !== user.uid) return;
@@ -4609,5 +4384,6 @@
         }
       };
     </script>
+    <script type="module" src="./fraud-center.js"></script>
 </body>
 </html>

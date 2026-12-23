@@ -1,0 +1,148 @@
+<section id="fraudCenterView" class="fraud-center" aria-labelledby="fraudCenterTitle">
+  <header class="fc-header">
+    <button id="fraudCenterBack" class="fc-back" type="button" aria-label="Volver al inicio">Volver</button>
+    <div class="fc-heading">
+      <p class="fc-eyebrow">NEX · PREVENCIÓN DIGITAL</p>
+      <h1 id="fraudCenterTitle">Alertas sobre nuevas modalidades de estafa</h1>
+      <p>Revisa señales públicas, organiza pruebas y conserva conclusiones prudentes.</p>
+    </div>
+    <span class="fc-local-badge">Historial local</span>
+  </header>
+
+  <div class="fc-notice" role="note">
+    <strong>Investiga indicadores, no personas.</strong>
+    <span>Las coincidencias y señales no prueban culpabilidad ni garantizan que un sitio sea seguro.</span>
+  </div>
+
+  <nav class="fc-tabs" aria-label="Herramientas antifraude" role="tablist">
+    <button type="button" class="is-active" role="tab" aria-selected="true" data-fraud-tab="alerts">Alertas</button>
+    <button type="button" role="tab" aria-selected="false" data-fraud-tab="search">Buscar dominio</button>
+    <button type="button" role="tab" aria-selected="false" data-fraud-tab="cases">Expedientes</button>
+    <button type="button" role="tab" aria-selected="false" data-fraud-tab="network">Conexiones</button>
+    <button type="button" role="tab" aria-selected="false" data-fraud-tab="photo">Fotos</button>
+    <button type="button" role="tab" aria-selected="false" data-fraud-tab="history">Historial</button>
+  </nav>
+
+  <main class="fc-content">
+    <section class="fc-panel is-active" role="tabpanel" data-fraud-panel="alerts" aria-labelledby="fraudCenterTitle">
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">FUENTES OFICIALES</p>
+          <h2>Novedades de seguridad digital</h2>
+          <p>Boletines públicos de CERT.br y materiales de prevención. El contenido aparece en su idioma original.</p>
+        </div>
+        <button id="fraudAlertsRefresh" class="fc-button fc-button-secondary" type="button">Actualizar alertas</button>
+      </div>
+      <p id="fraudAlertsStatus" class="fc-status" role="status" aria-live="polite">Cargando fuentes oficiales…</p>
+      <div id="fraudAlertsList" class="fc-alert-list"></div>
+      <div class="fc-source-links">
+        <a href="https://www.gov.br/cisc/pt-br/alertas-de-golpes-digitais" target="_blank" rel="noopener noreferrer">Alertas de golpes digitales · gov.br/CISC</a>
+        <a href="https://cert.br/" target="_blank" rel="noopener noreferrer">Centro de Estudios, Respuesta y Tratamiento de Incidentes · CERT.br</a>
+        <a href="https://cartilha.cert.br/" target="_blank" rel="noopener noreferrer">Cartilla de Seguridad para Internet</a>
+      </div>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-panel="search" hidden>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">COMPROBACIÓN DEFENSIVA</p>
+          <h2>Buscar un dominio o enlace</h2>
+          <p>El análisis local muestra señales técnicas y coincidencias con tus propios expedientes.</p>
+        </div>
+      </div>
+      <form id="fraudSearchForm" class="fc-search-form">
+        <label for="fraudSearchInput">Dominio o URL</label>
+        <div class="fc-search-row">
+          <input id="fraudSearchInput" type="text" inputmode="url" autocomplete="url" maxlength="2048" placeholder="Ejemplo: ejemplo.com o https://ejemplo.com" required>
+          <button class="fc-button" type="submit">Analizar</button>
+        </div>
+      </form>
+      <p id="fraudSearchStatus" class="fc-status" role="status" aria-live="polite"></p>
+      <div id="fraudSearchResults" class="fc-results"></div>
+      <p class="fc-disclaimer">El análisis de esta página es local. Si abres una fuente externa, el dominio o URL se compartirá con ese servicio; revisa sus políticas y sus resultados por separado.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-panel="cases" hidden>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">DOCUMENTACIÓN</p>
+          <h2>Expedientes</h2>
+          <p>Registra indicadores, notas, enlaces de evidencia y una cronología.</p>
+        </div>
+      </div>
+      <p class="fc-privacy-note">Los expedientes se guardan solo en este navegador. No agregues contraseñas, datos bancarios ni información personal de terceros.</p>
+      <form id="fraudCaseForm" class="fc-case-form">
+        <label for="fraudCaseTitle">Nombre del caso</label>
+        <input id="fraudCaseTitle" type="text" maxlength="100" required placeholder="Ejemplo: sitio que imita una tienda">
+        <label for="fraudCaseIndicator">Dominio o URL relacionado</label>
+        <input id="fraudCaseIndicator" type="text" inputmode="url" maxlength="2048" required placeholder="Ejemplo: tienda-ejemplo.com">
+        <label for="fraudCaseSummary">Resumen de lo observado</label>
+        <textarea id="fraudCaseSummary" rows="3" maxlength="1200" required placeholder="Describe hechos observables, fecha y fuente; evita conclusiones sobre personas."></textarea>
+        <label for="fraudCaseEvidenceUrl">Enlace público de evidencia (opcional)</label>
+        <input id="fraudCaseEvidenceUrl" type="url" maxlength="2048" placeholder="https://…">
+        <button class="fc-button" type="submit">Crear expediente</button>
+      </form>
+      <div class="fc-case-layout">
+        <div id="fraudCaseList" class="fc-case-list" aria-label="Lista de expedientes"></div>
+        <div id="fraudCaseDetail" class="fc-case-detail">
+          <div id="fraudCaseEmpty" class="fc-empty">
+            <strong>No hay un expediente seleccionado.</strong>
+            <span>Crea un caso para añadir notas, evidencia y eventos a su cronología.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-panel="network" hidden>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">RELACIONES ENTRE INDICADORES</p>
+          <h2>Mapa de conexiones</h2>
+          <p>El mapa agrupa expedientes que comparten exactamente un dominio registrado.</p>
+        </div>
+      </div>
+      <div id="fraudConnectionsEmpty" class="fc-empty">
+        <strong>Aún no hay conexiones para mostrar.</strong>
+        <span>Agrega expedientes con dominios o URLs para crear el mapa local.</span>
+      </div>
+      <div id="fraudConnectionMapWrap" class="fc-graph-wrap" hidden>
+        <svg id="fraudConnectionMap" viewBox="0 0 900 540" role="img" aria-label="Mapa local de casos y dominios"></svg>
+      </div>
+      <p id="fraudConnectionCaption" class="fc-disclaimer">Las líneas muestran coincidencias exactas en tus expedientes; no confirman que dos sitios o casos tengan el mismo responsable.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-panel="photo" hidden>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">PRIVACIDAD DE IMÁGENES</p>
+          <h2>Revisar metadatos de una foto</h2>
+          <p>El archivo se procesa en este dispositivo; no se sube a un servidor ni se buscan rostros.</p>
+        </div>
+      </div>
+      <label class="fc-file-picker" for="fraudPhotoFile">
+        <span>Selecciona una imagen JPG, PNG o WebP</span>
+        <input id="fraudPhotoFile" type="file" accept="image/jpeg,image/png,image/webp">
+      </label>
+      <p id="fraudPhotoStatus" class="fc-status" role="status" aria-live="polite"></p>
+      <div id="fraudPhotoResults" class="fc-photo-results" hidden>
+        <div id="fraudPhotoMetadata" class="fc-metadata-list"></div>
+        <button id="fraudStripMetadata" class="fc-button fc-button-secondary" type="button" disabled>Crear copia sin metadatos</button>
+        <p class="fc-disclaimer">La copia se genera localmente. La imagen original no se modifica.</p>
+      </div>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-panel="history" hidden>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">EN ESTE DISPOSITIVO</p>
+          <h2>Historial de investigaciones</h2>
+          <p>El historial permanece en el almacenamiento local del navegador y no se sincroniza con otras personas.</p>
+        </div>
+        <button id="fraudClearHistory" class="fc-button fc-button-danger" type="button">Borrar historial</button>
+      </div>
+      <label for="fraudHistorySearch">Filtrar casos guardados</label>
+      <input id="fraudHistorySearch" type="search" maxlength="120" placeholder="Buscar por título o dominio">
+      <div id="fraudHistoryList" class="fc-history-list"></div>
+    </section>
+  </main>
+</section>
