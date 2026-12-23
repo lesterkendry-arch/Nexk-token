@@ -666,11 +666,16 @@ async function loadAlerts() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Las fuentes no respondieron.");
     const items = Array.isArray(payload.items) ? payload.items : [];
+    const unavailableSources = Array.isArray(payload.sources)
+      ? payload.sources.filter((source) => source?.unavailable).map((source) => source.source).filter(Boolean)
+      : [];
     if (!items.length) {
-      status.textContent = "Las fuentes respondieron, pero no hay novedades disponibles ahora. Puedes abrir los sitios oficiales enlazados abajo.";
+      status.textContent = unavailableSources.length
+        ? `No se pudieron cargar estas fuentes: ${unavailableSources.join(", ")}. Puedes abrir los sitios oficiales enlazados abajo.`
+        : "Las fuentes respondieron, pero no hay novedades disponibles ahora. Puedes abrir los sitios oficiales enlazados abajo.";
       return;
     }
-    status.textContent = `${items.length} publicaciones oficiales disponibles.`;
+    status.textContent = `${items.length} publicaciones oficiales disponibles.${unavailableSources.length ? ` Fuente no disponible ahora: ${unavailableSources.join(", ")}.` : ""}`;
     for (const item of items) {
       const card = createNode("article", "fc-alert-card");
       card.append(createNode("h3", "", item.title));

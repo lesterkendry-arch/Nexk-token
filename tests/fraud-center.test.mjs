@@ -22,6 +22,7 @@ test("the investigation scope is domains and URLs, with caveats and local-only p
   assert.match(view, /no se sube a un servidor ni se buscan rostros/);
   assert.match(view, /almacenamiento local del navegador/);
   assert.match(client, /fetch\("\/api\/scam-alerts"/);
+  assert.match(client, /unavailableSources/);
   assert.doesNotMatch(client, /fetch\([^)]*report\.url|reverse.image|face.recognition|facial/i);
 });
 
