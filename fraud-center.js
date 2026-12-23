@@ -9,16 +9,113 @@ import { readDocumentMetadata } from "./fraud-documents.mjs";
 import {
   isVerificationToken,
   normalizeAuthorizedDomain,
+  normalizeToolDomain,
   verificationRecordName,
 } from "./fraud-domain-verification.mjs";
 
 const CASE_STORAGE_KEY = "nex-fraud-center-cases-v1";
 const INTEL_STORAGE_KEY = "nex-fraud-center-intel-v1";
 const TIMELINE_STORAGE_KEY = "nex-fraud-center-timeline-v1";
+const TOOL_F_STORAGE_KEY = "nex-fraud-tool-f-html-v1";
+const TOOL_F_DOMAINS_KEY = "nex-fraud-tool-f-domains-v1";
 const MAX_CASES = 100;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_TOOL_F_HTML_CHARS = 1_000_000;
+const MAX_TOOL_F_DOMAINS = 10;
 const MAX_TIMELINE_EVENTS = 300;
 let activeDomainChallenge = null;
+let activeToolFChallenge = null;
+let toolFRunning = false;
+
+export function loadToolFHtml(storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  return storage.getItem(TOOL_F_STORAGE_KEY) || "";
+}
+
+export function saveToolFHtml(source, storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  const html = String(source ?? "");
+  if (html.length > MAX_TOOL_F_HTML_CHARS) {
+    throw new Error("El código supera el límite de 1.000.000 caracteres.");
+  }
+  storage.setItem(TOOL_F_STORAGE_KEY, html);
+  return html.length;
+}
+
+export function clearToolFHtml(storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  storage.removeItem(TOOL_F_STORAGE_KEY);
+}
+
+export function loadToolFAllowedDomains(storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  const raw = storage.getItem(TOOL_F_DOMAINS_KEY);
+  if (!raw) return [];
+  let entries;
+  try {
+    entries = JSON.parse(raw);
+  } catch {
+    throw new Error("La lista local de dominios no se pudo leer.");
+  }
+  if (!Array.isArray(entries) || entries.length > MAX_TOOL_F_DOMAINS) {
+    throw new Error("La lista local de dominios no es válida.");
+  }
+  const seen = new Set();
+  return entries.map((entry) => {
+    const domain = normalizeToolDomain(entry?.domain);
+    if (!isVerificationToken(entry?.token) || seen.has(domain)) {
+      throw new Error("La lista local contiene una verificación inválida.");
+    }
+    seen.add(domain);
+    return { domain, token: String(entry.token) };
+  });
+}
+
+export function saveToolFAllowedDomain(domainInput, token, storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  const domain = normalizeToolDomain(domainInput);
+  if (!isVerificationToken(token)) throw new Error("El token TXT no es válido.");
+  const entries = loadToolFAllowedDomains(storage).filter((entry) => entry.domain !== domain);
+  if (entries.length >= MAX_TOOL_F_DOMAINS) {
+    throw new Error(`Puedes guardar hasta ${MAX_TOOL_F_DOMAINS} dominios verificados.`);
+  }
+  entries.push({ domain, token: String(token) });
+  storage.setItem(TOOL_F_DOMAINS_KEY, JSON.stringify(entries));
+  return entries;
+}
+
+export function removeToolFAllowedDomain(domainInput, storage = globalThis.localStorage) {
+  if (!storage) throw new Error("El almacenamiento local no está disponible.");
+  const domain = normalizeToolDomain(domainInput);
+  const entries = loadToolFAllowedDomains(storage).filter((entry) => entry.domain !== domain);
+  storage.setItem(TOOL_F_DOMAINS_KEY, JSON.stringify(entries));
+  return entries;
+}
+
+export function buildToolFDocument(source, allowedDomains = []) {
+  const html = String(source ?? "");
+  if (html.length > MAX_TOOL_F_HTML_CHARS) throw new Error("El código supera el límite de 1.000.000 caracteres.");
+  const origins = [...new Set(allowedDomains.map((entry) => `https://${normalizeToolDomain(entry?.domain)}`))];
+  const externalSources = origins.length ? origins.join(" ") : "'none'";
+  const contentSecurityPolicy = [
+    "default-src 'none'",
+    `script-src 'unsafe-inline' ${origins.join(" ")}`.trim(),
+    `style-src 'unsafe-inline' ${origins.join(" ")}`.trim(),
+    `img-src data: blob: ${origins.join(" ")}`.trim(),
+    `font-src data: ${origins.join(" ")}`.trim(),
+    `connect-src ${externalSources}`,
+    `media-src data: blob: ${origins.join(" ")}`.trim(),
+    `frame-src ${externalSources}`,
+    `form-action ${externalSources}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    `navigate-to ${externalSources}`,
+    "worker-src 'none'",
+    "manifest-src 'none'",
+  ].join("; ");
+  const escapedPolicy = contentSecurityPolicy.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${escapedPolicy}"></head><body>${html}</body></html>`;
+}
 
 const shortenerHosts = new Set([
   "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "rb.gy", "is.gd", "rebrand.ly",
@@ -878,6 +975,96 @@ function stripPhotoMetadata(file) {
 let currentAlerts = [];
 let activeFraudPage = "home";
 
+function renderToolFAllowedDomains() {
+  const list = document.getElementById("fraudToolFDomainList");
+  if (!list) return [];
+  list.replaceChildren();
+  let entries;
+  try {
+    entries = loadToolFAllowedDomains();
+  } catch (error) {
+    const status = document.getElementById("fraudToolFDnsStatus");
+    if (status) status.textContent = error.message || "No se pudo leer la lista local.";
+    return [];
+  }
+  if (!entries.length) {
+    list.append(createNode("p", "fc-report-empty", "Todavía no hay dominios verificados."));
+    return entries;
+  }
+  for (const entry of entries) {
+    const row = createNode("div", "fc-tool-domain-row");
+    row.append(createNode("code", "", `https://${entry.domain}`));
+    const remove = createNode("button", "fc-tool-domain-remove", "Quitar");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      try {
+        removeToolFAllowedDomain(entry.domain);
+        const preview = document.getElementById("fraudToolFPreview");
+        if (preview) {
+          preview.srcdoc = "";
+          preview.hidden = true;
+        }
+        renderToolFAllowedDomains();
+        const status = document.getElementById("fraudToolFDnsStatus");
+        if (status) status.textContent = `Se quitó ${entry.domain} de la lista permitida.`;
+      } catch (error) {
+        const status = document.getElementById("fraudToolFDnsStatus");
+        if (status) status.textContent = error.message || "No se pudo quitar el dominio.";
+      }
+    });
+    row.append(remove);
+    list.append(row);
+  }
+  return entries;
+}
+
+async function runToolFPreview() {
+  const editor = document.getElementById("fraudToolFSource");
+  const status = document.getElementById("fraudToolFStatus");
+  const preview = document.getElementById("fraudToolFPreview");
+  const button = document.getElementById("fraudToolFRun");
+  if (toolFRunning) return;
+  const source = editor.value;
+  if (!source.trim()) {
+    status.textContent = "Pega o escribe código HTML antes de probarlo.";
+    return;
+  }
+  let domains;
+  try {
+    domains = loadToolFAllowedDomains();
+    if (!domains.length) throw new Error("Verifica al menos un dominio propio antes de ejecutar el HTML.");
+    saveToolFHtml(source);
+    buildToolFDocument(source, domains);
+  } catch (error) {
+    status.textContent = error.message || "No se pudo preparar la vista aislada.";
+    return;
+  }
+
+  toolFRunning = true;
+  button.disabled = true;
+  document.querySelectorAll(".fc-tool-domain-remove").forEach((control) => { control.disabled = true; });
+  status.textContent = "Volviendo a verificar los registros TXT permitidos…";
+  try {
+    const results = await Promise.all(domains.map((entry) =>
+      postAuthorizedCheck({ action: "verify-tool-domain", domain: entry.domain, token: entry.token })
+    ));
+    if (results.some((result, index) => result.verified !== true || result.domain !== domains[index].domain)) {
+      throw new Error("Uno de los dominios ya no tiene una prueba TXT válida. Verifícalo de nuevo.");
+    }
+    preview.srcdoc = buildToolFDocument(source, domains);
+    preview.hidden = false;
+    status.textContent = "Código ejecutado en un marco aislado. Las conexiones y recursos están limitados a los dominios verificados.";
+  } catch (error) {
+    preview.srcdoc = "";
+    preview.hidden = true;
+    status.textContent = error.message || "No se pudo verificar la lista de dominios.";
+  } finally {
+    toolFRunning = false;
+    button.disabled = false;
+    document.querySelectorAll(".fc-tool-domain-remove").forEach((control) => { control.disabled = false; });
+  }
+}
+
 async function loadAlerts(cases = []) {
   const status = document.getElementById("fraudAlertsStatus");
   const list = document.getElementById("fraudAlertsList");
@@ -978,6 +1165,13 @@ function showFraudPage(pageName) {
   const pages = [...document.querySelectorAll("[data-fraud-page]")];
   const target = pages.find((page) => page.dataset.fraudPage === pageName);
   if (!target) return;
+  if (activeFraudPage === "tool-f" && pageName !== "tool-f") {
+    const preview = document.getElementById("fraudToolFPreview");
+    if (preview) {
+      preview.srcdoc = "";
+      preview.hidden = true;
+    }
+  }
   activeFraudPage = pageName;
   for (const page of pages) {
     const active = page === target;
@@ -990,6 +1184,25 @@ function showFraudPage(pageName) {
   if (pageName === "network") renderConnections(readCases());
   if (pageName === "history") renderHistoryFilter(readCases());
   if (pageName === "alerts") renderIntelRecords();
+  if (pageName === "tool-f") {
+    const editor = document.getElementById("fraudToolFSource");
+    const status = document.getElementById("fraudToolFStatus");
+    const preview = document.getElementById("fraudToolFPreview");
+    try {
+      editor.value = loadToolFHtml();
+      status.textContent = editor.value
+        ? `Código cargado desde este navegador (${editor.value.length.toLocaleString("es")} caracteres). Pulsa Probar código para abrirlo.`
+        : "No hay código guardado en este navegador.";
+    } catch {
+      editor.value = "";
+      status.textContent = "El almacenamiento local no está disponible en este navegador.";
+    }
+    if (preview) {
+      preview.srcdoc = "";
+      preview.hidden = true;
+    }
+    renderToolFAllowedDomains();
+  }
   if (pageName === "timeline") {
     renderReconstructedTimeline();
     const dateInput = document.getElementById("fraudTimelineDate");
@@ -1054,8 +1267,114 @@ function bindView() {
   document.querySelectorAll("[data-fraud-back]").forEach((button) => {
     button.addEventListener("click", () => showFraudPage("home"));
   });
+  document.querySelectorAll("[data-fraud-exit]").forEach((button) => {
+    button.addEventListener("click", closeFraudCenter);
+  });
 
   document.getElementById("fraudCenterBack").addEventListener("click", closeFraudCenter);
+  const toolFDomainInput = document.getElementById("fraudToolFDomain");
+  toolFDomainInput.addEventListener("input", () => {
+    if (!activeToolFChallenge) return;
+    let currentDomain = "";
+    try { currentDomain = normalizeToolDomain(toolFDomainInput.value); } catch {}
+    if (currentDomain === activeToolFChallenge.domain) return;
+    activeToolFChallenge = null;
+    document.getElementById("fraudToolFDnsChallenge").hidden = true;
+    document.getElementById("fraudToolFDnsStatus").textContent = "Cambiaste el dominio. Prepara un TXT nuevo.";
+  });
+  document.getElementById("fraudToolFDomainForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudToolFDnsStatus");
+    try {
+      const domain = normalizeToolDomain(toolFDomainInput.value);
+      const existing = loadToolFAllowedDomains();
+      if (!existing.some((entry) => entry.domain === domain) && existing.length >= MAX_TOOL_F_DOMAINS) {
+        throw new Error(`Puedes guardar hasta ${MAX_TOOL_F_DOMAINS} dominios verificados.`);
+      }
+      const token = crypto.randomUUID();
+      if (!isVerificationToken(token)) throw new Error("No se pudo generar el token DNS.");
+      activeToolFChallenge = { domain, token };
+      document.getElementById("fraudToolFDnsName").textContent = verificationRecordName(domain);
+      document.getElementById("fraudToolFDnsValue").textContent = `nex-fraud-verification=${token}`;
+      document.getElementById("fraudToolFDnsChallenge").hidden = false;
+      status.textContent = "Publica el TXT en el DNS de tu dominio y luego verifica el registro.";
+    } catch (error) {
+      activeToolFChallenge = null;
+      document.getElementById("fraudToolFDnsChallenge").hidden = true;
+      status.textContent = error.message || "No se pudo preparar el dominio.";
+    }
+  });
+  document.getElementById("fraudToolFCopyDns").addEventListener("click", async () => {
+    const status = document.getElementById("fraudToolFDnsStatus");
+    const recordName = document.getElementById("fraudToolFDnsName").textContent;
+    const recordValue = document.getElementById("fraudToolFDnsValue").textContent;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Selecciona y copia manualmente el nombre y el valor TXT.");
+      await navigator.clipboard.writeText(`Nombre: ${recordName}\nTXT: ${recordValue}`);
+      status.textContent = "Registro TXT copiado.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudo copiar el registro.";
+    }
+  });
+  document.getElementById("fraudToolFVerifyDns").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const status = document.getElementById("fraudToolFDnsStatus");
+    if (!activeToolFChallenge) {
+      status.textContent = "Prepara un registro TXT antes de verificar.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Consultando el TXT público…";
+    try {
+      const result = await postAuthorizedCheck({ action: "verify-tool-domain", ...activeToolFChallenge });
+      if (result.verified !== true || result.domain !== activeToolFChallenge.domain) {
+        throw new Error("No se encontró el registro TXT esperado.");
+      }
+      saveToolFAllowedDomain(activeToolFChallenge.domain, activeToolFChallenge.token);
+      const domain = activeToolFChallenge.domain;
+      activeToolFChallenge = null;
+      document.getElementById("fraudToolFDnsChallenge").hidden = true;
+      toolFDomainInput.value = "";
+      renderToolFAllowedDomains();
+      status.textContent = `${domain} quedó verificado y agregado. Se volverá a validar antes de cada prueba.`;
+    } catch (error) {
+      status.textContent = error.message || "No se pudo verificar el dominio.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById("fraudToolFSave").addEventListener("click", () => {
+    const editor = document.getElementById("fraudToolFSource");
+    const status = document.getElementById("fraudToolFStatus");
+    try {
+      const length = saveToolFHtml(editor.value);
+      status.textContent = `Guardado solo en este navegador (${length.toLocaleString("es")} caracteres). No se envía al servidor.`;
+    } catch (error) {
+      status.textContent = error.message || "No se pudo guardar el contenido localmente.";
+    }
+  });
+  document.getElementById("fraudToolFRun").addEventListener("click", runToolFPreview);
+  document.getElementById("fraudToolFSource").addEventListener("input", () => {
+    const preview = document.getElementById("fraudToolFPreview");
+    preview.srcdoc = "";
+    preview.hidden = true;
+    document.getElementById("fraudToolFStatus").textContent = "El código cambió. Pulsa Probar código para ejecutarlo de nuevo.";
+  });
+  document.getElementById("fraudToolFClear").addEventListener("click", () => {
+    if (!window.confirm("¿Borrar el código guardado en este navegador?")) return;
+    const editor = document.getElementById("fraudToolFSource");
+    const status = document.getElementById("fraudToolFStatus");
+    const preview = document.getElementById("fraudToolFPreview");
+    try {
+      clearToolFHtml();
+      editor.value = "";
+      preview.srcdoc = "";
+      preview.hidden = true;
+      status.textContent = "Se borró el contenido guardado en este navegador.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudo borrar el contenido local.";
+    }
+  });
 
   document.getElementById("fraudAlertsRefresh").addEventListener("click", () => loadAlerts(cases));
   document.getElementById("fraudSearchForm").addEventListener("submit", (event) => {
@@ -1688,7 +2007,7 @@ async function loadView() {
   return mount;
 }
 
-async function openFraudCenter() {
+async function openFraudCenter(initialPage = "home") {
   const mount = document.getElementById("fraudCenterMount");
   if (!mount) return;
   window.nexPortalMode = "fraud-center";
@@ -1723,7 +2042,7 @@ async function openFraudCenter() {
       return;
     }
     await loadView();
-    showFraudPage("home");
+    showFraudPage(initialPage === "tool-f" ? "tool-f" : "home");
   } catch (error) {
     renderAccessScreen(mount, {
       message: error.message || "No se pudo completar el inicio de sesión con Google.",

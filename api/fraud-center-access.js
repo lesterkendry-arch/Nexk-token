@@ -2,6 +2,7 @@ import { HttpError, requireUser, sendJson } from "./_lib.js";
 import {
   inspectHttpsHead,
   normalizeAuthorizedDomain,
+  normalizeToolDomain,
   resolvePublicAddresses,
   verifyDnsChallenge,
 } from "./_fraud-authorized-check.js";
@@ -51,10 +52,14 @@ export default async function handler(req, res) {
 
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const action = body.action;
-    if (!["verify", "check"].includes(action)) return sendJson(res, 400, { error: "Acción no válida." });
+    if (!["verify", "check", "verify-tool-domain"].includes(action)) {
+      return sendJson(res, 400, { error: "Acción no válida." });
+    }
     let domain;
     try {
-      domain = normalizeAuthorizedDomain(body.domain);
+      domain = action === "verify-tool-domain"
+        ? normalizeToolDomain(body.domain)
+        : normalizeAuthorizedDomain(body.domain);
     } catch (error) {
       return sendJson(res, 400, { error: error.message || "El dominio no es válido." });
     }
@@ -62,7 +67,7 @@ export default async function handler(req, res) {
     if (!/^[a-f0-9-]{36}$/i.test(token)) return sendJson(res, 400, { error: "El token de verificación no es válido." });
 
     const rateKey = `${user.uid}:${domain}:${action}`;
-    const interval = action === "check" ? 60_000 : 8_000;
+    const interval = action === "check" ? 60_000 : 1_000;
     if (isRecent(rateKey, interval)) {
       return sendJson(res, 429, { error: "Espera antes de repetir la comprobación para este dominio." });
     }
@@ -80,7 +85,9 @@ export default async function handler(req, res) {
       throw error;
     }
     if (!verified) return sendJson(res, 403, { verified: false, error: "No se encontró el registro TXT esperado." });
-    if (action === "verify") return sendJson(res, 200, { verified: true, domain });
+    if (action === "verify" || action === "verify-tool-domain") {
+      return sendJson(res, 200, { verified: true, domain });
+    }
 
     const addresses = await withinTimeLimit(
       resolvePublicAddresses(domain),

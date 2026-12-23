@@ -24,6 +24,17 @@ export function normalizeAuthorizedDomain(value) {
   return hostname;
 }
 
+export function normalizeToolDomain(value) {
+  const hostname = normalizeAuthorizedDomain(value);
+  const protectedDomains = ["nexvoltk.com.br"];
+  const isProtected =
+    protectedDomains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`)) ||
+    hostname === "nexk-token.vercel.app" ||
+    hostname.endsWith(".vercel.app");
+  if (isProtected) throw new Error("No se puede autorizar el dominio de esta app ni dominios compartidos de alojamiento.");
+  return hostname;
+}
+
 export function verificationRecordName(domain) {
   const hostname = normalizeAuthorizedDomain(domain);
   const name = `${DNS_LABEL}.${hostname}`;

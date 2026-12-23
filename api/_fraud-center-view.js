@@ -76,7 +76,7 @@ const view = String.raw`
               <p class="fc-eyebrow">ESPACIO DE TRABAJO</p>
               <h3 id="fcWorkspaceTitle">Tus herramientas</h3>
             </div>
-            <span class="fc-card-index">01 — 10</span>
+              <span class="fc-card-index">01 — 10</span>
           </div>
           <nav class="fc-module-grid" aria-label="Módulos de investigación">
             <button class="fc-module-tile tile-alerts" type="button" data-fraud-open="alerts" data-fraud-tab="alerts">
@@ -442,6 +442,53 @@ const view = String.raw`
       <div class="fc-history-toolbar"><label for="fraudHistorySearch">Filtrar registros</label><div class="fc-history-search"><span aria-hidden="true">⌕</span><input id="fraudHistorySearch" type="search" maxlength="120" placeholder="Buscar por título o dominio"></div></div>
       <div id="fraudHistoryList" class="fc-history-list"></div>
       <p class="fc-disclaimer">El historial no se sincroniza con otras personas ni con otros dispositivos.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-page="tool-f" aria-labelledby="fraudToolFHeading" hidden>
+      <div class="fc-module-topbar">
+        <button class="fc-page-back" type="button" data-fraud-exit aria-label="Volver a las opciones">← <span>Volver</span></button>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> HERRAMIENTA F</span>
+        <span class="fc-local-badge">Solo este navegador</span>
+      </div>
+      <div class="fc-panel-heading">
+        <div>
+          <p class="fc-eyebrow">ESPACIO PERSONAL</p>
+          <h2 id="fraudToolFHeading">Herramienta F</h2>
+          <p>Pega tu HTML y pulsa Probar para abrirlo en un marco aislado. Solo podrá cargar recursos y conectar con dominios propios verificados.</p>
+        </div>
+      </div>
+      <div class="fc-module-note" role="note">
+        <span class="fc-note-mark" aria-hidden="true">i</span>
+        <p>El código se guarda en este navegador y no se envía al servidor. El marco no puede leer la sesión ni el contenido del Centro Antifraude.</p>
+      </div>
+      <section class="fc-subtool fc-tool-domain-access" aria-labelledby="fraudToolFDomainsHeading">
+        <h3 id="fraudToolFDomainsHeading">Dominios con acceso web</h3>
+        <p>Agrega solo dominios que controles. Tendrás que publicar un TXT para probar el control. El marco limita conexiones y recursos a esta lista, bloquea ventanas emergentes y no puede leer el Centro Antifraude.</p>
+        <form id="fraudToolFDomainForm" class="fc-inline-form">
+          <label for="fraudToolFDomain">Dominio HTTPS propio</label>
+          <input id="fraudToolFDomain" type="url" inputmode="url" autocomplete="url" maxlength="2048" placeholder="https://misitio.com" required>
+          <button class="fc-button fc-button-secondary" type="submit">Preparar TXT</button>
+        </form>
+        <div id="fraudToolFDnsChallenge" class="fc-tool-dns-challenge" hidden>
+          <p>Añade este registro TXT a tu DNS:</p>
+          <dl><dt>Nombre</dt><dd id="fraudToolFDnsName"></dd><dt>Valor</dt><dd id="fraudToolFDnsValue"></dd></dl>
+          <button id="fraudToolFCopyDns" class="fc-button fc-button-secondary" type="button">Copiar registro</button>
+          <button id="fraudToolFVerifyDns" class="fc-button" type="button">Verificar y agregar</button>
+        </div>
+        <p id="fraudToolFDnsStatus" class="fc-status" role="status" aria-live="polite">No se permite el dominio de esta aplicación ni dominios compartidos de alojamiento.</p>
+        <div id="fraudToolFDomainList" class="fc-tool-domain-list" aria-label="Dominios permitidos"></div>
+      </section>
+      <div class="fc-code-editor">
+        <label for="fraudToolFSource">Código HTML <span>Máximo 1.000.000 caracteres</span></label>
+        <textarea id="fraudToolFSource" maxlength="1000000" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Pega tu código HTML aquí."></textarea>
+        <div class="fc-code-actions">
+          <button id="fraudToolFSave" class="fc-button" type="button">Guardar en este navegador</button>
+          <button id="fraudToolFRun" class="fc-button fc-button-secondary" type="button">Probar código</button>
+          <button id="fraudToolFClear" class="fc-button fc-button-danger" type="button">Borrar contenido guardado</button>
+        </div>
+        <p id="fraudToolFStatus" class="fc-status" role="status" aria-live="polite">Pega o escribe HTML y pulsa Probar código. No uses este marco como navegador general.</p>
+        <iframe id="fraudToolFPreview" class="fc-tool-preview" title="Vista de prueba aislada" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" loading="lazy" hidden></iframe>
+      </div>
     </section>
   </main>
 </section>`;

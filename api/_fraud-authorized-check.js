@@ -1,11 +1,16 @@
 import { resolve4, resolveTxt } from "node:dns/promises";
 import { isIP } from "node:net";
 import https from "node:https";
-import { isVerificationToken, normalizeAuthorizedDomain, verificationRecordName } from "../fraud-domain-verification.mjs";
+import {
+  isVerificationToken,
+  normalizeAuthorizedDomain,
+  normalizeToolDomain,
+  verificationRecordName,
+} from "../fraud-domain-verification.mjs";
 
 const VERIFICATION_PREFIX = "nex-fraud-verification=";
 
-export { normalizeAuthorizedDomain, verificationRecordName } from "../fraud-domain-verification.mjs";
+export { normalizeAuthorizedDomain, normalizeToolDomain, verificationRecordName } from "../fraud-domain-verification.mjs";
 
 function isPublicIpv4(address) {
   const parts = address.split(".").map(Number);

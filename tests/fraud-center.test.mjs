@@ -2,7 +2,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import test from "node:test";
-import { assessPublicIndicator, groupAlertsByDate, parsePublicIndicator } from "../fraud-center.js";
+import {
+  assessPublicIndicator,
+  buildToolFDocument,
+  clearToolFHtml,
+  groupAlertsByDate,
+  loadToolFAllowedDomains,
+  loadToolFHtml,
+  parsePublicIndicator,
+  removeToolFAllowedDomain,
+  saveToolFAllowedDomain,
+  saveToolFHtml,
+} from "../fraud-center.js";
+import { normalizeToolDomain } from "../fraud-domain-verification.mjs";
 import {
   analyzePageSource,
   comparePageSources,
@@ -27,9 +39,11 @@ const client = await readFile(new URL("../fraud-center.js", import.meta.url), "u
 
 test("public entry uses the requested name and opens the center with Google verification", () => {
   assert.match(page, /onclick="entrarJuegosProximamente\(\)">Centro Antifraude<\/button>/);
+  assert.match(page, /onclick="abrirLugaresPruebas\(\)">Lugares de pruebas de mis páginas web<\/button>/);
   assert.match(page, /data-portal-section="game" onclick="abrirSeccionPortal\('game'\)" aria-current="page">Centro Antifraude<\/button>/);
   assert.match(page, /window\.abrirSeccionPortal = async function\(section\) \{\s*if \(!\['game', 'wallet'\]\.includes\(section\)\) return;\s*if \(section === 'game'\) return window\.abrirCentroAlertas\?\.\(\);/);
   assert.match(page, /window\.entrarJuegosProximamente = \(\) => window\.abrirSeccionPortal\('game'\)/);
+  assert.match(page, /window\.abrirLugaresPruebas = \(\) => window\.abrirCentroAlertas\?\.\('tool-f'\)/);
   assert.match(page, /window\.verificarAccesoCentroAlertas = async function\(\)/);
   assert.match(page, /prompt: 'select_account'/);
   assert.match(page, /fetch\('\/api\/fraud-center-access'/);
@@ -38,19 +52,80 @@ test("public entry uses the requested name and opens the center with Google veri
   assert.match(client, /¡Caíste por chismoso!/);
   const accessFlow = client.slice(client.indexOf("async function openFraudCenter"));
   assert.ok(accessFlow.indexOf("await window.verificarAccesoCentroAlertas()") < accessFlow.indexOf("await loadView()"));
+  assert.match(accessFlow, /initialPage === "tool-f" \? "tool-f" : "home"/);
   assert.doesNotMatch(page + view, /privateGamePassword|privateGameFrame|game-gate/);
   assert.match(view, /Alertas sobre nuevas modalidades de estafa/);
 });
 
 test("each module opens as its own screen and returns to the dashboard", () => {
-  for (const pageName of ["home", "alerts", "search", "site", "authorized", "cases", "network", "photo", "reputation", "timeline", "history"]) {
+  for (const pageName of ["home", "alerts", "search", "site", "authorized", "cases", "network", "photo", "reputation", "timeline", "history", "tool-f"]) {
     assert.match(view, new RegExp(`data-fraud-page="${pageName}"`));
   }
   assert.match(view, /data-fraud-open="search"/);
+  assert.match(view, /data-fraud-page="tool-f"/);
+  assert.match(view, /<h2 id="fraudToolFHeading">Herramienta F<\/h2>/);
   assert.match(view, /data-fraud-back/);
   assert.match(client, /function showFraudPage\(pageName\)/);
   assert.match(client, /showFraudPage\("home"\)/);
   assert.doesNotMatch(client, /data-fraud-tab="\$\{?button/);
+});
+
+test("Herramienta F saves pasted HTML locally and runs it only in an isolated frame", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  };
+  const html = '<script>window.example = true;</script><h1>Mi contenido</h1>';
+  assert.equal(loadToolFHtml(storage), "");
+  assert.equal(saveToolFHtml(html, storage), html.length);
+  assert.equal(loadToolFHtml(storage), html);
+  assert.match(view, /marco aislado/);
+  assert.match(view, /no se envía al servidor/);
+  assert.match(view, /fraudToolFSource/);
+  assert.match(view, /fraudToolFSave/);
+  assert.match(view, /fraudToolFRun/);
+  assert.match(view, /sandbox="allow-scripts allow-forms"/);
+  assert.doesNotMatch(view.slice(view.indexOf('data-fraud-page="tool-f"')), /allow-same-origin|allow-top-navigation|allow-popups/);
+  const runner = client.slice(client.indexOf("async function runToolFPreview"), client.indexOf("async function loadAlerts"));
+  assert.match(runner, /postAuthorizedCheck\(\{ action: "verify-tool-domain", domain: entry\.domain, token: entry\.token \}\)/);
+  assert.doesNotMatch(runner, /postAuthorizedCheck\(\{[^}]*source/);
+  assert.throws(() => saveToolFHtml("x".repeat(1_000_001), storage), /1\.000\.000 caracteres/);
+  clearToolFHtml(storage);
+  assert.equal(loadToolFHtml(storage), "");
+});
+
+test("Herramienta F stores only DNS-verified domains and excludes the main site", () => {
+  const values = new Map();
+  const storage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  };
+  const token = "123e4567-e89b-12d3-a456-426614174000";
+  assert.equal(normalizeToolDomain("https://www.misitio.com/ruta"), "www.misitio.com");
+  assert.throws(() => normalizeToolDomain("https://sub.nexvoltk.com.br"), /No se puede autorizar/);
+  assert.throws(() => normalizeToolDomain("https://my-preview.vercel.app"), /No se puede autorizar/);
+  assert.deepEqual(saveToolFAllowedDomain("https://misitio.com", token, storage), [
+    { domain: "misitio.com", token },
+  ]);
+  assert.deepEqual(loadToolFAllowedDomains(storage), [{ domain: "misitio.com", token }]);
+  assert.deepEqual(removeToolFAllowedDomain("misitio.com", storage), []);
+  assert.deepEqual(loadToolFAllowedDomains(storage), []);
+});
+
+test("Herramienta F builds an isolated preview with a strict domain allowlist", () => {
+  const token = "123e4567-e89b-12d3-a456-426614174000";
+  const document = buildToolFDocument("<main>Mi sitio</main>", [{ domain: "misitio.com", token }]);
+  assert.match(document, /<meta http-equiv="Content-Security-Policy"/);
+  assert.match(document, /default-src 'none'/);
+  assert.match(document, /connect-src https:\/\/misitio\.com/);
+  assert.match(document, /script-src 'unsafe-inline' https:\/\/misitio\.com/);
+  assert.match(document, /navigate-to https:\/\/misitio\.com/);
+  assert.match(document, /<main>Mi sitio<\/main>/);
+  assert.doesNotMatch(document, /nexvoltk\.com\.br|nexk-token\.vercel\.app/);
+  assert.throws(() => buildToolFDocument("<p>no</p>", [{ domain: "www.nexvoltk.com.br" }]), /No se puede autorizar/);
 });
 
 test("the investigation scope is domains and URLs, with warned manual public-photo search", () => {
@@ -321,6 +396,7 @@ async function loadAdminAccessRoute(user, calls = [], overrides = {}) {
   }, { context });
   const activeChecks = {
     normalizeAuthorizedDomain: (domain) => { calls.push("normalize"); return domain; },
+    normalizeToolDomain: (domain) => { calls.push("normalizeTool"); return domain; },
     verifyDnsChallenge: async () => { calls.push("verify"); return true; },
     resolvePublicAddresses: async () => { calls.push("resolve"); return ["93.184.216.34"]; },
     inspectHttpsHead: async () => {
@@ -438,6 +514,49 @@ test("authorized active-check endpoint stops before resolving or connecting when
   assert.equal(response.statusCode, 403);
   assert.deepEqual(JSON.parse(JSON.stringify(response.body)), { verified: false, error: "No se encontró el registro TXT esperado." });
   assert.deepEqual(calls, ["normalize", "verify"]);
+});
+
+test("Tool F allowlist verification requires admin auth and exact DNS proof", async () => {
+  const calls = [];
+  const route = await loadAuthorizedCheckRoute({
+    uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
+  }, calls);
+  const response = makeResponse();
+  await route({
+    method: "POST",
+    headers: { authorization: "Bearer signed-id-token" },
+    body: {
+      action: "verify-tool-domain",
+      domain: "misitio.com",
+      token: "123e4567-e89b-12d3-a456-426614174000",
+    },
+  }, response);
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(calls, ["normalizeTool", "verify"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(response.body)), { verified: true, domain: "misitio.com" });
+});
+
+test("Tool F cannot use TXT verification from another account", async () => {
+  const calls = [];
+  const route = await loadAuthorizedCheckRoute({
+    uid: "another-account",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
+  }, calls);
+  const response = makeResponse();
+  await route({
+    method: "POST",
+    headers: { authorization: "Bearer signed-id-token" },
+    body: {
+      action: "verify-tool-domain",
+      domain: "misitio.com",
+      token: "123e4567-e89b-12d3-a456-426614174000",
+    },
+  }, response);
+  assert.equal(response.statusCode, 403);
+  assert.deepEqual(calls, []);
 });
 
 test("admin access requires the existing administrator UID and verified email", async () => {

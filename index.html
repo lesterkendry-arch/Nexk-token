@@ -1473,6 +1473,7 @@
         <div class="entry-gate-actions">
             <button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
             <button class="entry-choice entry-choice-secondary" type="button" onclick="entrarJuegosProximamente()">Centro Antifraude</button>
+            <button class="entry-choice entry-choice-secondary" type="button" onclick="abrirLugaresPruebas()">Lugares de pruebas de mis páginas web</button>
             <p id="entryGateError" class="games-copy" role="alert" hidden></p>
         </div>
     </div>
@@ -3362,6 +3363,7 @@
           }
       };
       window.entrarJuegosProximamente = () => window.abrirSeccionPortal('game');
+      window.abrirLugaresPruebas = () => window.abrirCentroAlertas?.('tool-f');
 
       document.getElementById('walletAvatarFile').addEventListener('change', async (event) => {
           const file = event.target.files?.[0];

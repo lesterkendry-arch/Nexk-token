@@ -299,6 +299,7 @@
 .tile-authorized .fc-module-icon { background: #edf0f4; border-color: #dbe2e9; color: #6e8298; }
 .tile-reputation .fc-module-icon { background: #f3eee6; border-color: #e8ddce; color: #9b7954; }
 .tile-timeline .fc-module-icon { background: #edf0f4; border-color: #dfe4ea; color: #6f8094; }
+.tile-tool-f .fc-module-icon { background: #f2edf5; border-color: #e3d9eb; color: #806b91; font-family: "DM Mono", monospace; font-size: .62rem; font-weight: 800; }
 .icon-radar::before, .icon-radar::after, .icon-radar i { position: absolute; content: ""; border: 1px solid currentColor; border-radius: 50%; }
 .icon-radar::before { width: 19px; height: 19px; }.icon-radar::after { width: 9px; height: 9px; }.icon-radar i { width: 3px; height: 3px; background: currentColor; }
 .icon-search::before { width: 13px; height: 13px; border: 1.6px solid currentColor; border-radius: 50%; content: ""; transform: translate(-2px,-2px); }
@@ -377,6 +378,29 @@
   line-height: 1.5;
 }
 .fc-module-note p { margin: 0; }
+.fc-code-editor { display: grid; gap: 11px; }
+.fc-code-editor > label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; color: #4b5d4e; font-size: .78rem; font-weight: 800; }
+.fc-code-editor > label span { color: #929c92; font-size: .67rem; font-weight: 500; }
+.fc-code-editor textarea { width: 100%; min-height: 340px; resize: vertical; border: 1px solid #d9e0d6; border-radius: 9px; padding: 14px; background: #fbfcf8; color: #364439; font: 13px/1.55 "DM Mono", Consolas, monospace; tab-size: 2; }
+.fc-code-editor textarea:focus-visible { outline: 2px solid #8da88e; outline-offset: 2px; }
+.fc-code-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.fc-code-actions .fc-button { min-height: 40px; }
+.fc-tool-domain-access { margin: 4px 0 22px; }
+.fc-tool-domain-access .fc-inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 9px; margin-top: 13px; }
+.fc-tool-domain-access .fc-inline-form label { grid-column: 1 / -1; color: #4b5d4e; font-size: .75rem; font-weight: 800; }
+.fc-tool-domain-access .fc-inline-form input { grid-column: 1; }
+.fc-tool-domain-access .fc-inline-form button { grid-column: 2; }
+.fc-tool-dns-challenge { margin-top: 13px; border-top: 1px solid #e1e7dd; padding-top: 13px; }
+.fc-tool-dns-challenge > p { margin: 0 0 8px; color: #657467; font-size: .76rem; }
+.fc-tool-dns-challenge dl { display: grid; grid-template-columns: 75px minmax(0, 1fr); gap: 8px; margin: 0 0 12px; border: 1px solid #e0e6dd; border-radius: 7px; padding: 10px; background: #fffefa; }
+.fc-tool-dns-challenge dt { color: #68766a; font-size: .72rem; font-weight: 800; }
+.fc-tool-dns-challenge dd { min-width: 0; margin: 0; color: #4f6654; font-family: "DM Mono", monospace; font-size: .7rem; overflow-wrap: anywhere; user-select: all; }
+.fc-tool-domain-list { display: grid; gap: 7px; margin-top: 10px; }
+.fc-tool-domain-row { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #e0e6dd; border-radius: 8px; padding: 9px 11px; background: #fffefa; }
+.fc-tool-domain-row code { min-width: 0; color: #506752; font-size: .73rem; overflow-wrap: anywhere; }
+.fc-tool-domain-remove { flex: 0 0 auto; border: 1px solid #e6d5ce; border-radius: 6px; padding: 6px 8px; background: #f6ece7; color: #98614d; font: inherit; font-size: .68rem; cursor: pointer; }
+.fc-tool-preview { display: block; width: 100%; min-height: 440px; margin-top: 16px; border: 1px solid #d9e0d6; border-radius: 9px; background: #fff; }
+.fc-tool-preview[hidden] { display: none; }
 .fc-note-mark { display: grid; width: 19px; height: 19px; flex: 0 0 auto; place-items: center; border: 1px solid #afc0ab; border-radius: 50%; color: #628068; font-family: Georgia, serif; font-size: .75rem; font-weight: 700; }
 .fc-status { min-height: 1.45em; margin: 0 0 14px; color: #778279; font-size: .82rem; line-height: 1.5; }
 .fc-alert-list, .fc-results, .fc-history-list, .fc-case-list { display: grid; gap: 10px; }
@@ -684,6 +708,10 @@
   .fc-panel-heading { flex-direction: column; gap: 13px; margin-bottom: 18px; }
   .fc-panel-heading .fc-button { width: 100%; margin-top: 0; }
   .fc-panel-heading h2 { font-size: 1.75rem; }
+  .fc-tool-domain-access .fc-inline-form { grid-template-columns: 1fr; }
+  .fc-tool-domain-access .fc-inline-form input, .fc-tool-domain-access .fc-inline-form button { grid-column: 1; }
+  .fc-tool-domain-access .fc-inline-form button, .fc-code-actions .fc-button { width: 100%; }
+  .fc-tool-preview { min-height: 340px; }
   .fc-panel-heading p:last-child { font-size: .8rem; }
   .fc-search-row { flex-direction: column; }
   .fc-search-row .fc-button { width: 100%; }
