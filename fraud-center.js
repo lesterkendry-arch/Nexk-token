@@ -1120,7 +1120,16 @@ async function loadView() {
   const mount = document.getElementById("fraudCenterMount");
   if (!mount) throw new Error("No se encontró el espacio del centro de alertas.");
   if (!mount.dataset.loaded) {
-    const response = await fetch("./fraud-center-view.html", { cache: "no-cache" });
+    const user = window.usuarioActual;
+    if (typeof user?.getIdToken !== "function") throw new Error("Inicia sesión con la cuenta Google autorizada.");
+    const token = await user.getIdToken();
+    const response = await fetch("/api/fraud-center-view", {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, Accept: "text/html" },
+    });
+    if (response.status === 401 || response.status === 403) {
+      throw new Error("La cuenta no tiene permiso para abrir este centro.");
+    }
     if (!response.ok) throw new Error("No se pudo cargar el centro de alertas.");
     mount.innerHTML = await response.text();
     mount.dataset.loaded = "true";

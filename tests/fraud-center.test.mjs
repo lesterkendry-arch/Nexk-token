@@ -5,7 +5,7 @@ import test from "node:test";
 import { assessPublicIndicator, groupAlertsByDate, parsePublicIndicator } from "../fraud-center.js";
 
 const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const view = await readFile(new URL("../fraud-center-view.html", import.meta.url), "utf8");
+const view = (await import("../api/_fraud-center-view.js")).default;
 const client = await readFile(new URL("../fraud-center.js", import.meta.url), "utf8");
 
 test("public entry uses the requested name and opens the center with Google verification", () => {
@@ -16,6 +16,8 @@ test("public entry uses the requested name and opens the center with Google veri
   assert.match(page, /window\.verificarAccesoCentroAlertas = async function\(\)/);
   assert.match(page, /prompt: 'select_account'/);
   assert.match(page, /fetch\('\/api\/fraud-center-access'/);
+  assert.match(client, /fetch\("\/api\/fraud-center-view"/);
+  assert.doesNotMatch(client, /fraud-center-view\.html/);
   assert.match(client, /¡Caíste por chismoso!/);
   const accessFlow = client.slice(client.indexOf("async function openFraudCenter"));
   assert.ok(accessFlow.indexOf("await window.verificarAccesoCentroAlertas()") < accessFlow.indexOf("await loadView()"));
@@ -100,6 +102,7 @@ function makeResponse() {
     setHeader(name, value) { this.headers[name] = value; return this; },
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
+    send(body) { this.body = body; return this; },
   };
 }
 
@@ -182,6 +185,41 @@ async function loadAdminAccessRoute(user) {
   return { handler: route.namespace.default, HttpError: helpers.HttpError };
 }
 
+async function loadProtectedViewRoute(user) {
+  const context = vm.createContext({});
+  const helpers = {
+    HttpError: class HttpError extends Error {
+      constructor(status, message) { super(message); this.status = status; }
+    },
+    requireUser: async (request) => {
+      if (!request.headers?.authorization?.startsWith("Bearer ")) {
+        throw new helpers.HttpError(401, "Inicia sesión para continuar.");
+      }
+      return user;
+    },
+    sendJson: (response, status, body) => {
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      response.setHeader("Cache-Control", "no-store");
+      return response.status(status).json(body);
+    },
+  };
+  const lib = new vm.SyntheticModule(Object.keys(helpers), function () {
+    for (const [name, value] of Object.entries(helpers)) this.setExport(name, value);
+  }, { context });
+  const content = new vm.SyntheticModule(["default"], function () {
+    this.setExport("default", "<main>vista solo para administrador</main>");
+  }, { context });
+  const source = await readFile(new URL("../api/fraud-center-view.js", import.meta.url), "utf8");
+  const route = new vm.SourceTextModule(source, { context });
+  await route.link((specifier) => {
+    if (specifier === "./_lib.js") return lib;
+    if (specifier === "./_fraud-center-view.js") return content;
+    throw new Error(`Unexpected dependency: ${specifier}`);
+  });
+  await route.evaluate();
+  return route.namespace.default;
+}
+
 test("admin access requires the existing administrator UID and verified email", async () => {
   const { handler } = await loadAdminAccessRoute({
     uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2",
@@ -218,6 +256,38 @@ test("admin access rejects unauthenticated and non-GET requests", async () => {
   const noAuth = makeResponse();
   await handler({ method: "GET", headers: {} }, noAuth);
   assert.equal(noAuth.statusCode, 401);
+  const wrongMethod = makeResponse();
+  await handler({ method: "POST", headers: {} }, wrongMethod);
+  assert.equal(wrongMethod.statusCode, 405);
+});
+
+test("protected center HTML is returned only to the verified administrator", async () => {
+  const handler = await loadProtectedViewRoute({
+    uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" },
+  });
+  const response = makeResponse();
+  await handler({ method: "GET", headers: { authorization: "Bearer signed-id-token" } }, response);
+  assert.equal(response.statusCode, 200);
+  assert.match(response.headers["Content-Type"], /text\/html/);
+  assert.match(response.headers["Cache-Control"], /no-store/);
+  assert.match(response.body, /vista solo para administrador/);
+});
+
+test("the protected center endpoint denies other accounts and wrong methods", async () => {
+  for (const user of [
+    { uid: "another-account", email_verified: true, firebase: { sign_in_provider: "google.com" } },
+    { uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2", email_verified: false, firebase: { sign_in_provider: "google.com" } },
+    { uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2", email_verified: true, firebase: { sign_in_provider: "password" } },
+  ]) {
+    const handler = await loadProtectedViewRoute(user);
+    const response = makeResponse();
+    await handler({ method: "GET", headers: { authorization: "Bearer signed-id-token" } }, response);
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.body.error, "No autorizado.");
+  }
+  const handler = await loadProtectedViewRoute({});
   const wrongMethod = makeResponse();
   await handler({ method: "POST", headers: {} }, wrongMethod);
   assert.equal(wrongMethod.statusCode, 405);

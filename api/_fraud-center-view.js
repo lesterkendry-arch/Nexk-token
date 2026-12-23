@@ -1,3 +1,4 @@
+const view = String.raw`
 <section id="fraudCenterView" class="fraud-center" aria-labelledby="fraudCenterTitle">
   <header class="fc-header">
     <button id="fraudCenterBack" class="fc-back" type="button" aria-label="Volver al inicio">Volver</button>
@@ -220,8 +221,8 @@
         <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> METADATOS</span>
         <span class="fc-local-badge">Procesamiento local</span>
       </div>
-       <div class="fc-panel-heading"><div><p class="fc-eyebrow">PRIVACIDAD DE IMÁGENES</p><h2 id="fraudPhotoHeading">Revisar metadatos de una foto</h2><p>Los metadatos se revisan en este dispositivo. La búsqueda pública es opcional, manual y no identifica rostros.</p></div></div>
-       <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>El archivo no se sube desde esta aplicación.</strong><span>Solo se comparte con un servicio externo si lo eliges y cargas manualmente allí.</span></div></div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">PRIVACIDAD DE IMÁGENES</p><h2 id="fraudPhotoHeading">Revisar metadatos de una foto</h2><p>Los metadatos se revisan en este dispositivo. La búsqueda pública es opcional, manual y no identifica rostros.</p></div></div>
+      <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>El archivo no se sube desde esta aplicación.</strong><span>Solo se comparte con un servicio externo si lo eliges y cargas manualmente allí.</span></div></div>
       <label class="fc-file-picker" for="fraudPhotoFile">
         <span class="fc-file-icon" aria-hidden="true">＋</span>
         <span class="fc-file-copy"><strong>Selecciona una imagen</strong><small>JPG, PNG o WebP · hasta 10 MB · solo análisis local</small></span>
@@ -264,4 +265,6 @@
       <p class="fc-disclaimer">El historial no se sincroniza con otras personas ni con otros dispositivos.</p>
     </section>
   </main>
-</section>
+</section>`;
+
+export default view.trim();
