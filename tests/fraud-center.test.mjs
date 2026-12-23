@@ -73,7 +73,7 @@ test("the investigation scope is domains and URLs, with warned manual public-pho
   assert.match(view, /fraudSiteForm/);
   assert.match(view, /fraudAuthorizedForm/);
   assert.match(view, /no se siguen redirecciones/);
-  assert.match(client, /fetch\("\/api\/fraud-authorized-check"/);
+  assert.match(client, /fetch\("\/api\/fraud-center-access"/);
   assert.doesNotMatch(client, /fetch\([^)]*fraudAuthorizedDomain/);
 });
 
@@ -298,8 +298,8 @@ test("alerts endpoint only accepts GET requests", async () => {
   assert.equal(response.body.error, "Método no permitido.");
 });
 
-async function loadAdminAccessRoute(user) {
-  const context = vm.createContext({});
+async function loadAdminAccessRoute(user, calls = [], overrides = {}) {
+  const context = vm.createContext({ Date, setTimeout, clearTimeout });
   const helpers = {
     HttpError: class HttpError extends Error {
       constructor(status, message) { super(message); this.status = status; }
@@ -319,10 +319,24 @@ async function loadAdminAccessRoute(user) {
   const lib = new vm.SyntheticModule(Object.keys(helpers), function () {
     for (const [name, value] of Object.entries(helpers)) this.setExport(name, value);
   }, { context });
+  const activeChecks = {
+    normalizeAuthorizedDomain: (domain) => { calls.push("normalize"); return domain; },
+    verifyDnsChallenge: async () => { calls.push("verify"); return true; },
+    resolvePublicAddresses: async () => { calls.push("resolve"); return ["93.184.216.34"]; },
+    inspectHttpsHead: async () => {
+      calls.push("head");
+      return { status: 200, tlsAuthorized: true, headers: { "x-content-type-options": "nosniff" } };
+    },
+    ...overrides,
+  };
+  const activeModule = new vm.SyntheticModule(Object.keys(activeChecks), function () {
+    for (const [name, value] of Object.entries(activeChecks)) this.setExport(name, value);
+  }, { context });
   const source = await readFile(new URL("../api/fraud-center-access.js", import.meta.url), "utf8");
   const route = new vm.SourceTextModule(source, { context });
   await route.link((specifier) => {
     if (specifier === "./_lib.js") return lib;
+    if (specifier === "./_fraud-authorized-check.js") return activeModule;
     throw new Error(`Unexpected dependency: ${specifier}`);
   });
   await route.evaluate();
@@ -365,51 +379,8 @@ async function loadProtectedViewRoute(user) {
 }
 
 async function loadAuthorizedCheckRoute(user, calls = [], overrides = {}) {
-  const context = vm.createContext({ Date, setTimeout, clearTimeout });
-  const helpers = {
-    HttpError: class HttpError extends Error {
-      constructor(status, message) { super(message); this.status = status; }
-    },
-    requireUser: async (request) => {
-      if (!request.headers?.authorization?.startsWith("Bearer ")) {
-        throw new helpers.HttpError(401, "Inicia sesión para continuar.");
-      }
-      return user;
-    },
-    sendJson: (response, status, body) => {
-      response.setHeader("Content-Type", "application/json; charset=utf-8");
-      response.setHeader("Cache-Control", "no-store");
-      return response.status(status).json(body);
-    },
-  };
-  const lib = new vm.SyntheticModule(Object.keys(helpers), function () {
-    for (const [name, value] of Object.entries(helpers)) this.setExport(name, value);
-  }, { context });
-  const activeChecks = {
-    normalizeAuthorizedDomain: (domain) => {
-      calls.push("normalize");
-      return domain;
-    },
-    verifyDnsChallenge: async () => { calls.push("verify"); return true; },
-    resolvePublicAddresses: async () => { calls.push("resolve"); return ["93.184.216.34"]; },
-    inspectHttpsHead: async () => {
-      calls.push("head");
-      return { status: 200, tlsAuthorized: true, headers: { "x-content-type-options": "nosniff" } };
-    },
-    ...overrides,
-  };
-  const activeModule = new vm.SyntheticModule(Object.keys(activeChecks), function () {
-    for (const [name, value] of Object.entries(activeChecks)) this.setExport(name, value);
-  }, { context });
-  const source = await readFile(new URL("../api/fraud-authorized-check.js", import.meta.url), "utf8");
-  const route = new vm.SourceTextModule(source, { context });
-  await route.link((specifier) => {
-    if (specifier === "./_lib.js") return lib;
-    if (specifier === "./_fraud-authorized-check.js") return activeModule;
-    throw new Error(`Unexpected dependency: ${specifier}`);
-  });
-  await route.evaluate();
-  return route.namespace.default;
+  const { handler } = await loadAdminAccessRoute(user, calls, overrides);
+  return handler;
 }
 
 test("authorized active-check endpoint verifies the administrator before checking DNS or HTTPS", async () => {
@@ -496,7 +467,7 @@ test("other accounts and unverified accounts are denied without revealing the ad
   }
 });
 
-test("admin access rejects unauthenticated and non-GET requests", async () => {
+test("admin access rejects unauthenticated requests", async () => {
   const { handler } = await loadAdminAccessRoute({
     uid: "ejd0cPQ5Lgd3Fhpzl6hvj6hLlXi2",
     email_verified: true,
@@ -507,7 +478,7 @@ test("admin access rejects unauthenticated and non-GET requests", async () => {
   assert.equal(noAuth.statusCode, 401);
   const wrongMethod = makeResponse();
   await handler({ method: "POST", headers: {} }, wrongMethod);
-  assert.equal(wrongMethod.statusCode, 405);
+  assert.equal(wrongMethod.statusCode, 401);
 });
 
 test("protected center HTML is returned only to the verified administrator", async () => {

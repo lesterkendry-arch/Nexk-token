@@ -926,7 +926,7 @@ async function postAuthorizedCheck(payload) {
   const user = window.usuarioActual;
   if (typeof user?.getIdToken !== "function") throw new Error("Vuelve a iniciar sesión con la cuenta administradora.");
   const token = await user.getIdToken();
-  const response = await fetch("/api/fraud-authorized-check", {
+  const response = await fetch("/api/fraud-center-access", {
     method: "POST",
     cache: "no-store",
     headers: {
