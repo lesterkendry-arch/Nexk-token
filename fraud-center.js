@@ -112,6 +112,19 @@ function formatDate(value, withTime = false) {
     : { dateStyle: "medium" }).format(date);
 }
 
+export function groupAlertsByDate(alerts) {
+  const counts = new Map();
+  for (const alert of Array.isArray(alerts) ? alerts : []) {
+    const timestamp = Date.parse(alert?.publishedAt || "");
+    if (!Number.isFinite(timestamp)) continue;
+    const date = new Date(timestamp).toISOString().slice(0, 10);
+    counts.set(date, (counts.get(date) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([date, count]) => ({ date, timestamp: Date.parse(`${date}T00:00:00Z`), count }))
+    .sort((left, right) => left.timestamp - right.timestamp);
+}
+
 function linkForPublicSource(label, url) {
   const link = createNode("a", "fc-related-link", label);
   link.href = url;
@@ -341,8 +354,13 @@ function renderConnections(cases) {
   empty.hidden = true;
   wrap.hidden = false;
   const ns = "http://www.w3.org/2000/svg";
-  const hosts = [...new Set(cases.map((item) => item.host))].slice(0, 80);
-  const selectedCases = cases.slice(0, 80);
+  const orderedCases = [...cases].sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")));
+  const selectedCases = orderedCases.slice(0, 80);
+  const hosts = [...new Set(selectedCases.map((item) => item.host))].slice(0, 80);
+  const caption = document.getElementById("fraudConnectionCaption");
+  caption.textContent = cases.length > selectedCases.length
+    ? `Vista de ${selectedCases.length} expedientes recientes de ${cases.length}. Las líneas conectan dominios exactos y no prueban quién controla un sitio.`
+    : "Las líneas muestran coincidencias exactas en tus expedientes; no confirman que dos sitios o casos tengan el mismo responsable.";
   const nodes = [];
   const centerX = 450;
   const centerY = 270;
@@ -388,6 +406,183 @@ function renderConnections(cases) {
   }
 }
 
+function renderDashboardActivity(alerts) {
+  const chart = document.getElementById("fraudOverviewChart");
+  const footnote = document.getElementById("fraudChartFootnote");
+  if (!chart) return;
+  const allPoints = groupAlertsByDate(alerts);
+  chart.replaceChildren();
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "fc-generated-chart");
+  svg.setAttribute("viewBox", "0 0 620 190");
+  svg.setAttribute("role", "img");
+
+  if (!allPoints.length) {
+    svg.setAttribute("aria-label", "No hay alertas oficiales con fecha para graficar.");
+    const text = document.createElementNS(ns, "text");
+    text.setAttribute("x", "310");
+    text.setAttribute("y", "92");
+    text.setAttribute("text-anchor", "middle");
+    text.setAttribute("class", "fc-chart-empty-label");
+    text.textContent = "No hay alertas fechadas disponibles";
+    svg.append(text);
+    chart.append(svg);
+    if (footnote) footnote.textContent = "El gráfico mostrará datos reales cuando las fuentes publiquen fechas.";
+    return;
+  }
+
+  const points = allPoints.slice(-14);
+  const trimmed = allPoints.length > points.length;
+  const maxCount = Math.max(...points.map((point) => point.count), 1);
+  const left = 42;
+  const right = 15;
+  const top = 20;
+  const baseline = 143;
+  const plotWidth = 620 - left - right;
+  const plotHeight = baseline - top;
+  const firstTimestamp = points[0].timestamp;
+  const lastTimestamp = points[points.length - 1].timestamp;
+  const span = lastTimestamp - firstTimestamp;
+  const xFor = (timestamp, index) => span === 0
+    ? left + plotWidth / 2
+    : left + ((timestamp - firstTimestamp) / span) * plotWidth;
+
+  for (let line = 0; line <= 3; line++) {
+    const y = top + (plotHeight / 3) * line;
+    const grid = document.createElementNS(ns, "line");
+    grid.setAttribute("x1", String(left));
+    grid.setAttribute("x2", String(620 - right));
+    grid.setAttribute("y1", String(y));
+    grid.setAttribute("y2", String(y));
+    grid.setAttribute("class", "fc-chart-gridline");
+    svg.append(grid);
+  }
+
+  const averageStep = points.length > 1 ? plotWidth / (points.length - 1) : plotWidth;
+  const barWidth = Math.max(9, Math.min(28, averageStep * 0.58));
+  points.forEach((point, index) => {
+    const x = xFor(point.timestamp, index);
+    const height = (point.count / maxCount) * (plotHeight - 8);
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("x", String(x - barWidth / 2));
+    rect.setAttribute("y", String(baseline - height));
+    rect.setAttribute("width", String(barWidth));
+    rect.setAttribute("height", String(height));
+    rect.setAttribute("rx", "3");
+    rect.setAttribute("class", "fc-chart-bar");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${point.date}: ${point.count} ${point.count === 1 ? "alerta oficial" : "alertas oficiales"}`;
+    rect.append(title);
+    svg.append(rect);
+
+    const value = document.createElementNS(ns, "text");
+    value.setAttribute("x", String(x));
+    value.setAttribute("y", String(Math.max(top + 9, baseline - height - 5)));
+    value.setAttribute("text-anchor", "middle");
+    value.setAttribute("class", "fc-chart-value");
+    value.textContent = String(point.count);
+    svg.append(value);
+
+    if (index === 0 || index === points.length - 1 || index === Math.floor((points.length - 1) / 2)) {
+      const label = document.createElementNS(ns, "text");
+      label.setAttribute("x", String(x));
+      label.setAttribute("y", "168");
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("class", "fc-chart-date");
+      label.textContent = new Intl.DateTimeFormat("es", { day: "2-digit", month: "short", timeZone: "UTC" }).format(new Date(point.timestamp));
+      svg.append(label);
+    }
+  });
+
+  svg.setAttribute("aria-label", `Cantidad diaria de alertas oficiales por fecha. ${allPoints.reduce((sum, point) => sum + point.count, 0)} alertas en ${allPoints.length} fechas.`);
+  chart.append(svg);
+  if (footnote) {
+    footnote.textContent = trimmed
+      ? `Mostrando las 14 fechas más recientes de ${allPoints.length}; el conteo es de publicaciones, no de estafas.`
+      : `Alertas oficiales agrupadas por fecha de publicación; no mide la cantidad de estafas.`;
+  }
+}
+
+function renderDashboardMap(cases) {
+  const container = document.getElementById("fraudDashboardMap");
+  if (!container) return;
+  container.querySelector("svg")?.remove();
+  let empty = container.querySelector(".fc-mini-map-empty");
+  if (!cases.length) {
+    if (!empty) {
+      empty = createNode("div", "fc-mini-map-empty");
+      empty.append(createNode("strong", "", "Sin relaciones registradas"), createNode("span", "", "El mapa usa coincidencias exactas de host."));
+      container.append(empty);
+    }
+    container.setAttribute("aria-label", "Sin expedientes locales para mostrar en el mapa de relaciones.");
+    return;
+  }
+
+  empty?.remove();
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "fc-mini-map-svg");
+  svg.setAttribute("viewBox", "0 0 520 115");
+  svg.setAttribute("role", "img");
+  const latest = [...cases]
+    .sort((left, right) => String(right.createdAt || "").localeCompare(String(left.createdAt || "")))
+    .slice(0, 6);
+  const hosts = [...new Set(latest.map((item) => item.host))].slice(0, 6);
+  const hostX = 170;
+  const caseX = 350;
+  const hostY = new Map(hosts.map((host, index) => [host, 18 + (index * 78) / Math.max(hosts.length - 1, 1)]));
+  const caseY = new Map(latest.map((item, index) => [item.id, 18 + (index * 78) / Math.max(latest.length - 1, 1)]));
+
+  for (const item of latest) {
+    const line = document.createElementNS(ns, "line");
+    line.setAttribute("x1", String(hostX));
+    line.setAttribute("y1", String(hostY.get(item.host)));
+    line.setAttribute("x2", String(caseX));
+    line.setAttribute("y2", String(caseY.get(item.id)));
+    line.setAttribute("class", "fc-mini-map-edge");
+    svg.append(line);
+  }
+
+  for (const [host, y] of hostY) {
+    const label = document.createElementNS(ns, "text");
+    label.setAttribute("x", "8");
+    label.setAttribute("y", String(y + 3));
+    label.setAttribute("class", "fc-mini-map-label");
+    label.textContent = host.length > 23 ? `${host.slice(0, 20)}…` : host;
+    svg.append(label);
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", String(hostX));
+    circle.setAttribute("cy", String(y));
+    circle.setAttribute("r", "5");
+    circle.setAttribute("class", "fc-mini-map-host");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = host;
+    circle.append(title);
+    svg.append(circle);
+  }
+  for (const item of latest) {
+    const label = document.createElementNS(ns, "text");
+    label.setAttribute("x", "362");
+    label.setAttribute("y", String(caseY.get(item.id) + 3));
+    label.setAttribute("class", "fc-mini-map-label");
+    const titleText = item.title.length > 22 ? `${item.title.slice(0, 19)}…` : item.title;
+    label.textContent = titleText;
+    svg.append(label);
+    const circle = document.createElementNS(ns, "circle");
+    circle.setAttribute("cx", String(caseX));
+    circle.setAttribute("cy", String(caseY.get(item.id)));
+    circle.setAttribute("r", "5");
+    circle.setAttribute("class", "fc-mini-map-case");
+    const title = document.createElementNS(ns, "title");
+    title.textContent = `${item.title} · ${item.host}`;
+    circle.append(title);
+    svg.append(circle);
+  }
+  container.append(svg);
+  container.setAttribute("aria-label", `Mapa local con ${hosts.length} dominios y ${latest.length} expedientes${cases.length > latest.length ? `, de ${cases.length} totales` : ""}.`);
+}
+
 function renderSearch(input, cases) {
   const results = document.getElementById("fraudSearchResults");
   const status = document.getElementById("fraudSearchStatus");
@@ -424,10 +619,8 @@ function renderSearch(input, cases) {
         const button = createNode("button", "fc-external-link", item.title);
         button.type = "button";
         button.addEventListener("click", () => {
-          document.querySelector('[data-fraud-tab="cases"]')?.click();
-          document.querySelectorAll(".fc-case-card").forEach((node) => {
-            if (node.textContent.includes(item.title)) node.click();
-          });
+          showFraudPage("cases");
+          window.fraudCenterSelectCase?.(item.id);
         });
         line.append(button);
         list.append(line);
@@ -656,9 +849,13 @@ function stripPhotoMetadata(file) {
   });
 }
 
-async function loadAlerts() {
+let currentAlerts = [];
+let activeFraudPage = "home";
+
+async function loadAlerts(cases = []) {
   const status = document.getElementById("fraudAlertsStatus");
   const list = document.getElementById("fraudAlertsList");
+  if (!status || !list) return;
   status.textContent = "Cargando fuentes oficiales…";
   list.replaceChildren();
   try {
@@ -666,6 +863,9 @@ async function loadAlerts() {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || "Las fuentes no respondieron.");
     const items = Array.isArray(payload.items) ? payload.items : [];
+    currentAlerts = items;
+    renderDashboardActivity(items);
+    renderDashboardMap(cases);
     const unavailableSources = Array.isArray(payload.sources)
       ? payload.sources.filter((source) => source?.unavailable).map((source) => source.source).filter(Boolean)
       : [];
@@ -689,8 +889,49 @@ async function loadAlerts() {
       list.append(card);
     }
   } catch (error) {
+    currentAlerts = [];
+    renderDashboardActivity([]);
+    renderDashboardMap(cases);
     status.textContent = error.message || "No se pudieron cargar las fuentes oficiales. Prueba otra vez más tarde.";
   }
+}
+
+function showFraudPage(pageName) {
+  const pages = [...document.querySelectorAll("[data-fraud-page]")];
+  const target = pages.find((page) => page.dataset.fraudPage === pageName);
+  if (!target) return;
+  activeFraudPage = pageName;
+  for (const page of pages) {
+    const active = page === target;
+    page.hidden = !active;
+    page.setAttribute("aria-hidden", String(!active));
+    page.classList.toggle("is-active", active);
+  }
+  document.getElementById("gamesPlaceholder")?.scrollTo({ top: 0, behavior: "smooth" });
+  target.scrollIntoView({ block: "start", behavior: "smooth" });
+  if (pageName === "network") renderConnections(readCases());
+  if (pageName === "history") renderHistoryFilter(readCases());
+}
+
+function closeFraudCenter() {
+  const mount = document.getElementById("fraudCenterMount");
+  if (mount) {
+    mount.hidden = true;
+    mount.style.display = "none";
+    mount.replaceChildren();
+    delete mount.dataset.loaded;
+  }
+  initialized = false;
+  currentAlerts = [];
+  activeFraudPage = "home";
+  window.fraudCenterSelectCase = null;
+  window.nexPortalMode = null;
+  window.nexPortalSection = null;
+  document.getElementById("gamesPlaceholder").style.display = "none";
+  document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "true");
+  document.getElementById("gamesPlaceholder").classList.remove("fraud-center-active");
+  document.getElementById("gamesBottomNav").style.display = "none";
+  document.getElementById("entryGate").style.display = "flex";
 }
 
 function bindView() {
@@ -711,41 +952,24 @@ function bindView() {
       refresh();
     });
     renderConnections(cases);
+    renderDashboardMap(cases);
+    renderDashboardActivity(currentAlerts);
   };
   window.fraudCenterSelectCase = (id) => {
     selectedId = id;
     refresh();
   };
 
-  document.querySelectorAll("[data-fraud-tab]").forEach((button) => {
-    button.addEventListener("click", () => {
-      document.querySelectorAll("[data-fraud-tab]").forEach((tab) => {
-        const active = tab === button;
-        tab.classList.toggle("is-active", active);
-        tab.setAttribute("aria-selected", String(active));
-      });
-      document.querySelectorAll("[data-fraud-panel]").forEach((panel) => {
-        const active = panel.dataset.fraudPanel === button.dataset.fraudTab;
-        panel.classList.toggle("is-active", active);
-        panel.hidden = !active;
-      });
-      if (button.dataset.fraudTab === "network") renderConnections(cases);
-      if (button.dataset.fraudTab === "history") renderHistoryFilter(cases);
-    });
+  document.querySelectorAll("[data-fraud-open]").forEach((button) => {
+    button.addEventListener("click", () => showFraudPage(button.dataset.fraudOpen));
+  });
+  document.querySelectorAll("[data-fraud-back]").forEach((button) => {
+    button.addEventListener("click", () => showFraudPage("home"));
   });
 
-  document.getElementById("fraudCenterBack").addEventListener("click", () => {
-    document.getElementById("fraudCenterMount").hidden = true;
-    document.getElementById("fraudCenterMount").style.display = "none";
-    document.getElementById("gamesPlaceholder").style.display = "none";
-    document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "true");
-    document.getElementById("gamesBottomNav").style.display = "none";
-    document.getElementById("entryGate").style.display = "flex";
-    window.nexPortalMode = null;
-    window.nexPortalSection = null;
-  });
+  document.getElementById("fraudCenterBack").addEventListener("click", closeFraudCenter);
 
-  document.getElementById("fraudAlertsRefresh").addEventListener("click", loadAlerts);
+  document.getElementById("fraudAlertsRefresh").addEventListener("click", () => loadAlerts(cases));
   document.getElementById("fraudSearchForm").addEventListener("submit", (event) => {
     event.preventDefault();
     renderSearch(document.getElementById("fraudSearchInput").value, cases);
@@ -766,7 +990,7 @@ function bindView() {
       saveCases(cases);
       form.reset();
       refresh();
-      document.querySelector('[data-fraud-tab="cases"]')?.click();
+      showFraudPage("cases");
     } catch (error) {
       alert(error.message || "No se pudo crear el expediente.");
     }
@@ -782,10 +1006,16 @@ function bindView() {
     refresh();
     renderHistoryFilter(cases);
   });
+  document.getElementById("fraudPhotoPublicSearch").addEventListener("click", () => {
+    const dialog = document.getElementById("fraudPhotoSearchDialog");
+    if (dialog && !dialog.open) dialog.showModal();
+  });
   document.getElementById("fraudPhotoFile").addEventListener("change", async (event) => {
     const file = event.currentTarget.files?.[0];
     const status = document.getElementById("fraudPhotoStatus");
+    const publicSearch = document.getElementById("fraudPhotoPublicSearch");
     document.getElementById("fraudPhotoResults").hidden = true;
+    publicSearch.disabled = true;
     if (!file) return;
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
       status.textContent = "Selecciona un JPG, PNG o WebP de hasta 10 MB.";
@@ -809,13 +1039,15 @@ function bindView() {
           status.textContent = error.message || "No se pudo crear la copia limpia.";
         }
       });
+      publicSearch.disabled = false;
     } catch {
       status.textContent = "No se pudieron leer metadatos de este archivo. La imagen no se subió.";
     }
   });
 
   refresh();
-  loadAlerts();
+  activeFraudPage = "home";
+  loadAlerts(cases);
 }
 
 function renderHistoryFilter(cases, filter = "") {
@@ -835,7 +1067,7 @@ function renderHistoryFilter(cases, filter = "") {
     const open = createNode("button", "fc-button fc-button-secondary", "Abrir");
     open.type = "button";
     open.addEventListener("click", () => {
-      document.querySelector('[data-fraud-tab="cases"]')?.click();
+      showFraudPage("cases");
       window.fraudCenterSelectCase?.(item.id);
     });
     card.append(summary, open);
@@ -844,6 +1076,45 @@ function renderHistoryFilter(cases, filter = "") {
 }
 
 let initialized = false;
+
+function renderAccessScreen(mount, { denied = false, message = "" } = {}) {
+  mount.replaceChildren();
+  mount.hidden = false;
+  mount.style.display = "block";
+
+  const screen = createNode("main", "fc-access-screen");
+  screen.setAttribute("aria-live", "polite");
+  const card = createNode("section", "fc-access-card");
+  const mark = createNode("span", "fc-access-mark");
+  mark.setAttribute("aria-hidden", "true");
+  const title = createNode("h1", "", denied ? "¡Caíste por chismoso!" : "No se pudo verificar el acceso");
+  const description = createNode(
+    "p",
+    "",
+    denied
+      ? "Este espacio solo está disponible para la cuenta Google administradora."
+      : "Vuelve a intentarlo y confirma la cuenta Google administradora."
+  );
+  card.append(mark, title, description);
+
+  if (message) {
+    const notice = createNode("p", "fc-access-error", message);
+    notice.setAttribute("role", "alert");
+    card.append(notice);
+  }
+
+  const actions = createNode("div", "fc-access-actions");
+  const retry = createNode("button", "fc-access-retry", "Elegir otra cuenta");
+  retry.type = "button";
+  retry.addEventListener("click", () => openFraudCenter());
+  const back = createNode("button", "fc-access-back", "Volver");
+  back.type = "button";
+  back.addEventListener("click", closeFraudCenter);
+  actions.append(retry, back);
+  card.append(actions);
+  screen.append(card);
+  mount.append(screen);
+}
 
 async function loadView() {
   const mount = document.getElementById("fraudCenterMount");
@@ -862,28 +1133,45 @@ async function loadView() {
 }
 
 async function openFraudCenter() {
+  const mount = document.getElementById("fraudCenterMount");
+  if (!mount) return;
+  window.nexPortalMode = "fraud-center";
+  window.nexPortalSection = "game";
+  initialized = false;
+  currentAlerts = [];
+  window.fraudCenterSelectCase = null;
+  mount.replaceChildren();
+  delete mount.dataset.loaded;
+  mount.hidden = false;
+  mount.style.display = "block";
+  document.getElementById("entryGate").style.display = "none";
+  document.querySelector(".top-bar").style.display = "none";
+  document.getElementById("welcomeSection").style.display = "none";
+  document.getElementById("appContent").style.display = "none";
+  document.getElementById("gamesPlaceholder").style.display = "block";
+  document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "false");
+  document.getElementById("gamesPlaceholder").classList.add("fraud-center-active");
+  document.getElementById("gamesBottomNav").style.display = "none";
+  document.getElementById("gamesHomeView").style.display = "none";
+  document.getElementById("minesweeperGameView").style.display = "none";
+  document.getElementById("aviatorGameView").style.display = "none";
+  document.getElementById("walletView").style.display = "none";
+
   try {
-    const mount = await loadView();
-    window.nexPortalMode = "fraud-center";
-    window.nexPortalSection = "game";
-    document.getElementById("entryGate").style.display = "none";
-    document.querySelector(".top-bar").style.display = "none";
-    document.getElementById("welcomeSection").style.display = "none";
-    document.getElementById("appContent").style.display = "none";
-    document.getElementById("gamesPlaceholder").style.display = "block";
-    document.getElementById("gamesPlaceholder").setAttribute("aria-hidden", "false");
-    document.getElementById("gamesBottomNav").style.display = "grid";
-    document.getElementById("gamesHomeView").style.display = "none";
-    document.getElementById("minesweeperGameView").style.display = "none";
-    document.getElementById("aviatorGameView").style.display = "none";
-    document.getElementById("walletView").style.display = "none";
-    mount.hidden = false;
-    mount.style.display = "block";
-    document.getElementById("fraudCenterView").scrollIntoView({ block: "start" });
+    if (typeof window.verificarAccesoCentroAlertas !== "function") {
+      throw new Error("No se pudo iniciar la verificación de Google.");
+    }
+    const authorized = await window.verificarAccesoCentroAlertas();
+    if (!authorized) {
+      renderAccessScreen(mount, { denied: true });
+      return;
+    }
+    await loadView();
+    showFraudPage("home");
   } catch (error) {
-    const notice = document.getElementById("entryGateError");
-    notice.textContent = error.message || "No se pudo abrir el centro de alertas.";
-    notice.hidden = false;
+    renderAccessScreen(mount, {
+      message: error.message || "No se pudo completar el inicio de sesión con Google.",
+    });
   }
 }
 

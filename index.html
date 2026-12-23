@@ -1472,7 +1472,7 @@
     <div id="entryGate" class="entry-gate" aria-label="Selecciona una opción">
         <div class="entry-gate-actions">
             <button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
-            <button class="entry-choice entry-choice-secondary" type="button" onclick="entrarJuegosProximamente()">juego para ganar dinero</button>
+            <button class="entry-choice entry-choice-secondary" type="button" onclick="entrarJuegosProximamente()">Centro Antifraude</button>
             <p id="entryGateError" class="games-copy" role="alert" hidden></p>
         </div>
     </div>
@@ -1758,7 +1758,7 @@
         </section>
     </div>
     <nav id="gamesBottomNav" class="games-bottom-nav" aria-label="Navegación principal">
-        <button type="button" class="games-nav-button" data-portal-section="game" onclick="abrirSeccionPortal('game')" aria-current="page">juego para ganar dinero</button>
+        <button type="button" class="games-nav-button" data-portal-section="game" onclick="abrirSeccionPortal('game')" aria-current="page">Centro Antifraude</button>
         <button type="button" class="games-nav-button" data-portal-section="tokens" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
         <button type="button" class="games-nav-button" data-portal-section="wallet" onclick="abrirSeccionPortal('wallet')">Cartera</button>
     </nav>
@@ -3310,6 +3310,31 @@
               actualizarHistorialPix();
           }
       }
+
+      window.verificarAccesoCentroAlertas = async function() {
+          try {
+              const provider = new GoogleAuthProvider();
+              provider.setCustomParameters({ prompt: 'select_account' });
+              const credential = await signInWithPopup(auth, provider);
+              const user = credential.user;
+              window.usuarioActual = user;
+              const token = await user.getIdToken();
+              const response = await fetch('/api/fraud-center-access', {
+                  method: 'GET',
+                  cache: 'no-store',
+                  headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+              });
+              const result = await response.json().catch(() => ({}));
+              if (response.status === 403) return false;
+              if (!response.ok) throw new Error('La verificación del servidor no respondió.');
+              return result.authorized === true;
+          } catch (error) {
+              if (error?.code === 'auth/popup-closed-by-user') {
+                  throw new Error('Se cerró la ventana de Google antes de completar el acceso.');
+              }
+              throw new Error('Google no pudo verificar la cuenta en este momento. Inténtalo otra vez.');
+          }
+      };
 
       window.abrirSeccionPortal = async function(section) {
           if (!['game', 'wallet'].includes(section)) return;

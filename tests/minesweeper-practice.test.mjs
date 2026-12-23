@@ -29,9 +29,9 @@ test("the practice page exposes game controls and only the real wallet balance",
   assert.doesNotMatch(page, /id="gamePracticeBalance"|id="gamePracticeBottomBalance"/);
 });
 
-test("the original game label stays exact and the catalog opens the visible game board", () => {
-  assert.match(page, /class="entry-choice entry-choice-secondary"[^>]*>juego para ganar dinero<\/button>/);
-  assert.match(page, /data-portal-section="game"[^>]*>juego para ganar dinero<\/button>/);
+test("the anti-fraud launcher name is explicit and the catalog opens the visible game board", () => {
+  assert.match(page, /class="entry-choice entry-choice-secondary"[^>]*>Centro Antifraude<\/button>/);
+  assert.match(page, /data-portal-section="game"[^>]*>Centro Antifraude<\/button>/);
   const catalog = page.match(/<section id="gamesHomeView"[\s\S]*?<\/section>/)?.[0] || "";
   assert.match(catalog, /id="openMinesweeper"/);
   assert.match(catalog, /Buscaminas/);

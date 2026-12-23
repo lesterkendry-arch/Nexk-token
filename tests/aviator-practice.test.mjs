@@ -22,7 +22,7 @@ const aviatorMarkup = page.match(/<section id="aviatorGameView"[\s\S]*?<section 
 test("Aviator appears beside Minesweeper as a blocked read-only tile", () => {
   assert.match(page, /<div class="games-catalog-grid">[\s\S]*id="openMinesweeper"[\s\S]*id="openAviator"[\s\S]*<\/div>/);
   assert.match(aviatorMarkup, /id="aviatorGameView"/);
-  assert.match(page, /juego para ganar dinero<\/button>/);
+  assert.match(page, /Centro Antifraude<\/button>/);
 });
 
 test("Aviator shows the read-only real wallet, without a visible demo balance", () => {
