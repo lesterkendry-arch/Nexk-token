@@ -1,6 +1,24 @@
+import {
+  analyzePageSource,
+  comparePageSources,
+  extractThreatIndicators,
+  parseDatedLines,
+  publicReputationLinks,
+} from "./fraud-analysis.mjs";
+import { readDocumentMetadata } from "./fraud-documents.mjs";
+import {
+  isVerificationToken,
+  normalizeAuthorizedDomain,
+  verificationRecordName,
+} from "./fraud-domain-verification.mjs";
+
 const CASE_STORAGE_KEY = "nex-fraud-center-cases-v1";
+const INTEL_STORAGE_KEY = "nex-fraud-center-intel-v1";
+const TIMELINE_STORAGE_KEY = "nex-fraud-center-timeline-v1";
 const MAX_CASES = 100;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_TIMELINE_EVENTS = 300;
+let activeDomainChallenge = null;
 
 const shortenerHosts = new Set([
   "bit.ly", "tinyurl.com", "t.co", "cutt.ly", "rb.gy", "is.gd", "rebrand.ly",
@@ -783,23 +801,29 @@ function findExif(buffer) {
   return {};
 }
 
-function showPhotoMetadata(file, metadata, onStrip) {
+function showPhotoMetadata(file, metadata, onStrip, isImage) {
   const results = document.getElementById("fraudPhotoResults");
   const container = document.getElementById("fraudPhotoMetadata");
   const button = document.getElementById("fraudStripMetadata");
   const status = document.getElementById("fraudPhotoStatus");
+  const publicSearch = document.getElementById("fraudPhotoPublicSearch");
   container.replaceChildren();
   results.hidden = false;
-  button.disabled = false;
+  button.hidden = !isImage;
+  button.disabled = !isImage;
   button.onclick = onStrip;
+  publicSearch.hidden = !isImage;
+  publicSearch.disabled = !isImage;
   const fields = [
     ["Archivo", file.name],
     ["Tamaño", `${(file.size / 1024 / 1024).toFixed(2)} MB`],
-    ["Formato", file.type || "No identificado"],
-    ["Cámara", metadata.model || "No disponible"],
-    ["Fecha EXIF", metadata.date || "No disponible"],
-    ["Programa", metadata.software || "No disponible"],
-    ["GPS", metadata.gps ? "Ubicación presente (oculta)" : "No se encontraron coordenadas EXIF"],
+    ["Formato", metadata.format || file.type || "No identificado"],
+    ["Título", metadata.title || "No disponible"],
+    ["Fecha de creación", metadata.createdAt || metadata.date || "No disponible"],
+    ["Fecha de modificación", metadata.modifiedAt || "No disponible"],
+    ["Dispositivo / cámara", metadata.model || "No disponible"],
+    ["Software de creación", metadata.creatorSoftware || metadata.software || metadata.producerSoftware || "No disponible"],
+    ["GPS", metadata.gps ? "Ubicación presente (oculta)" : isImage ? "No se encontraron coordenadas EXIF" : "No aplica"],
   ];
   fields.forEach(([label, value]) => {
     const item = createNode("div", "fc-metadata-item");
@@ -815,7 +839,9 @@ function showPhotoMetadata(file, metadata, onStrip) {
     }
     container.append(item);
   });
-  status.textContent = "El análisis se hizo en este dispositivo; no se envió el archivo.";
+  status.textContent = isImage
+    ? "El análisis se hizo en este dispositivo; no se envió el archivo."
+    : "Se leyeron solo propiedades disponibles en el documento, en este dispositivo.";
 }
 
 function stripPhotoMetadata(file) {
@@ -896,6 +922,58 @@ async function loadAlerts(cases = []) {
   }
 }
 
+async function postAuthorizedCheck(payload) {
+  const user = window.usuarioActual;
+  if (typeof user?.getIdToken !== "function") throw new Error("Vuelve a iniciar sesión con la cuenta administradora.");
+  const token = await user.getIdToken();
+  const response = await fetch("/api/fraud-authorized-check", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  let body = {};
+  try { body = await response.json(); } catch {}
+  if (!response.ok) throw new Error(body.error || "No se pudo verificar el dominio autorizado.");
+  return body;
+}
+
+function renderAuthorizedCheckResult(result) {
+  const container = document.getElementById("fraudAuthorizedCheckReport");
+  if (!container) return;
+  container.replaceChildren();
+  const connection = createNode("section", "fc-report-section");
+  connection.append(
+    createNode("h3", "", "Respuesta de HTTPS"),
+    createNode("p", "", `Dominio: ${result.domain}`),
+    createNode("p", "", `Método: ${result.method} · HTTP ${result.status} · Resolución: IPv4 pública`),
+    createNode("p", "", result.tlsAuthorized
+      ? "La negociación TLS y la validación del certificado terminaron correctamente."
+      : "No se pudo confirmar la validación del certificado."),
+    createNode("p", "", "Se hizo una sola petición HEAD a la raíz. No se siguieron redirecciones ni se leyó contenido."),
+  );
+  if (result.headers?.location) {
+    connection.append(createNode("p", "", `Redirección señalada, no seguida: ${result.headers.location}`));
+  }
+  container.append(connection);
+  const headerNames = [
+    ["strict-transport-security", "Strict-Transport-Security"],
+    ["content-security-policy", "Content-Security-Policy"],
+    ["x-content-type-options", "X-Content-Type-Options"],
+    ["x-frame-options", "X-Frame-Options"],
+    ["referrer-policy", "Referrer-Policy"],
+    ["permissions-policy", "Permissions-Policy"],
+  ];
+  addReportSection(container, "Cabeceras que respondió el servidor", headerNames, (item, [key, label]) => {
+    item.append(createNode("strong", "", `${label}: `));
+    item.append(document.createTextNode(result.headers?.[key] || "No presente en la respuesta."));
+  });
+}
+
 function showFraudPage(pageName) {
   const pages = [...document.querySelectorAll("[data-fraud-page]")];
   const target = pages.find((page) => page.dataset.fraudPage === pageName);
@@ -911,6 +989,16 @@ function showFraudPage(pageName) {
   target.scrollIntoView({ block: "start", behavior: "smooth" });
   if (pageName === "network") renderConnections(readCases());
   if (pageName === "history") renderHistoryFilter(readCases());
+  if (pageName === "alerts") renderIntelRecords();
+  if (pageName === "timeline") {
+    renderReconstructedTimeline();
+    const dateInput = document.getElementById("fraudTimelineDate");
+    if (dateInput && !dateInput.value) {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      dateInput.value = now.toISOString().slice(0, 16);
+    }
+  }
 }
 
 function closeFraudCenter() {
@@ -974,6 +1062,279 @@ function bindView() {
     event.preventDefault();
     renderSearch(document.getElementById("fraudSearchInput").value, cases);
   });
+  document.getElementById("fraudAuthorizedDomain").addEventListener("input", (event) => {
+    if (!activeDomainChallenge) return;
+    let currentDomain = "";
+    try { currentDomain = normalizeAuthorizedDomain(event.currentTarget.value); } catch {}
+    if (currentDomain === activeDomainChallenge.domain) return;
+    activeDomainChallenge = null;
+    document.getElementById("fraudDnsChallenge").hidden = true;
+    document.getElementById("fraudAuthorizedCheck").hidden = true;
+    document.getElementById("fraudRunAuthorizedCheck").disabled = true;
+    document.getElementById("fraudDnsStatus").textContent = "Cambiaste el dominio. Genera un token nuevo para verificarlo.";
+  });
+  document.getElementById("fraudAuthorizedForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudDnsStatus");
+    try {
+      const domain = normalizeAuthorizedDomain(document.getElementById("fraudAuthorizedDomain").value);
+      const token = crypto.randomUUID();
+      if (!isVerificationToken(token)) throw new Error("No se pudo generar un token DNS seguro.");
+      activeDomainChallenge = { domain, token, verified: false };
+      document.getElementById("fraudDnsRecordName").textContent = verificationRecordName(domain);
+      document.getElementById("fraudDnsRecordValue").textContent = `nex-fraud-verification=${token}`;
+      document.getElementById("fraudDnsChallenge").hidden = false;
+      document.getElementById("fraudAuthorizedCheck").hidden = true;
+      document.getElementById("fraudAuthorizedCheckReport").replaceChildren();
+      document.getElementById("fraudRunAuthorizedCheck").disabled = true;
+      status.textContent = "Añade el TXT exactamente como aparece y luego verifica el registro.";
+    } catch (error) {
+      activeDomainChallenge = null;
+      document.getElementById("fraudDnsChallenge").hidden = true;
+      status.textContent = error.message || "No se pudo preparar la verificación.";
+    }
+  });
+  document.getElementById("fraudCopyDnsRecord").addEventListener("click", async () => {
+    const status = document.getElementById("fraudDnsStatus");
+    const recordName = document.getElementById("fraudDnsRecordName").textContent;
+    const recordValue = document.getElementById("fraudDnsRecordValue").textContent;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("El navegador no permite copiar automáticamente; selecciona el nombre y el valor.");
+      await navigator.clipboard.writeText(`Nombre: ${recordName}\nTXT: ${recordValue}`);
+      status.textContent = "Registro copiado.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudo copiar el registro.";
+    }
+  });
+  document.getElementById("fraudVerifyDnsRecord").addEventListener("click", async () => {
+    const status = document.getElementById("fraudDnsStatus");
+    const button = document.getElementById("fraudVerifyDnsRecord");
+    if (!activeDomainChallenge || !isVerificationToken(activeDomainChallenge.token)) {
+      status.textContent = "Genera una prueba nueva para continuar.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Consultando el registro TXT público…";
+    try {
+      const result = await postAuthorizedCheck({ action: "verify", ...activeDomainChallenge });
+      if (result.verified !== true) throw new Error("No se encontró el registro esperado.");
+      activeDomainChallenge.verified = true;
+      document.getElementById("fraudAuthorizedCheck").hidden = false;
+      document.getElementById("fraudRunAuthorizedCheck").disabled = false;
+      status.textContent = "Control DNS verificado. Puedes ejecutar una comprobación HTTPS limitada.";
+    } catch (error) {
+      activeDomainChallenge.verified = false;
+      status.textContent = error.message || "El TXT todavía no aparece; comprueba el nombre y espera la propagación DNS.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById("fraudRunAuthorizedCheck").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const status = document.getElementById("fraudAuthorizedCheckStatus");
+    const record = activeDomainChallenge;
+    if (!record?.verified || !isVerificationToken(record.token)) {
+      button.disabled = true;
+      status.textContent = "Verifica primero el TXT del dominio.";
+      return;
+    }
+    const rateKey = `nex-fraud-head-check:${record.domain}`;
+    const lastCheck = Number(localStorage.getItem(rateKey) || 0);
+    const remaining = 60_000 - (Date.now() - lastCheck);
+    if (remaining > 0) {
+      status.textContent = `Por seguridad, espera ${Math.ceil(remaining / 1000)} segundos antes de repetir la comprobación.`;
+      return;
+    }
+    button.disabled = true;
+    localStorage.setItem(rateKey, String(Date.now()));
+    status.textContent = "Verificando TXT y haciendo una petición HEAD…";
+    try {
+      const result = await postAuthorizedCheck({ action: "check", domain: record.domain, token: record.token });
+      if (result.verified !== true || result.method !== "HEAD" || result.followedRedirects !== false) {
+        throw new Error("La respuesta no cumple las condiciones de seguridad.");
+      }
+      renderAuthorizedCheckResult(result);
+      status.textContent = "Comprobación terminada. Revisa el estado y las cabeceras; no se leyó el contenido del sitio.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudo completar la comprobación HTTPS.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+  document.getElementById("fraudSiteHtmlFile").addEventListener("change", async (event) => {
+    const file = event.currentTarget.files?.[0];
+    const status = document.getElementById("fraudSiteStatus");
+    if (!file) return;
+    if (file.size > 1_000_000) {
+      status.textContent = "El archivo HTML debe pesar 1 MB o menos.";
+      event.currentTarget.value = "";
+      return;
+    }
+    try {
+      document.getElementById("fraudSiteSource").value = await file.text();
+      status.textContent = "Archivo leído localmente. Aporta la URL de referencia y pulsa Analizar.";
+    } catch {
+      status.textContent = "No se pudo leer el archivo HTML local.";
+    }
+  });
+  document.getElementById("fraudSiteForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudSiteStatus");
+    try {
+      const source = document.getElementById("fraudSiteSource").value;
+      if (source.length > 1_000_000) throw new Error("El HTML debe tener 1 MB o menos.");
+      const publicPage = parsePublicIndicator(document.getElementById("fraudSiteUrl").value);
+      const report = analyzePageSource(source, publicPage.url.href);
+      renderSiteReport(report);
+      status.textContent = "Análisis local terminado. No se visitó el dominio ni se envió el HTML.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudo analizar el HTML aportado.";
+    }
+  });
+  document.getElementById("fraudReputationForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const container = document.getElementById("fraudReputationLinks");
+    const form = event.currentTarget;
+    container.replaceChildren();
+    try {
+      const publicIndicator = parsePublicIndicator(document.getElementById("fraudReputationDomain").value);
+      const links = publicReputationLinks(publicIndicator.host);
+      for (const item of links) appendExternalLink(container, `Abrir ${item.name}`, item.url);
+    } catch (error) {
+      container.append(createNode("p", "fc-status", error.message || "Escribe un dominio público válido."));
+    }
+  });
+  document.getElementById("fraudCompareForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudCompareStatus");
+    const firstFile = document.getElementById("fraudCompareFileA").files?.[0];
+    const secondFile = document.getElementById("fraudCompareFileB").files?.[0];
+    try {
+      if (!firstFile || !secondFile) throw new Error("Selecciona los dos archivos HTML.");
+      if (firstFile.size > 1_000_000 || secondFile.size > 1_000_000) throw new Error("Cada archivo HTML debe pesar 1 MB o menos.");
+      const firstUrl = parsePublicIndicator(document.getElementById("fraudCompareUrlA").value).url.href;
+      const secondUrl = parsePublicIndicator(document.getElementById("fraudCompareUrlB").value).url.href;
+      const [firstSource, secondSource] = await Promise.all([firstFile.text(), secondFile.text()]);
+      const comparison = comparePageSources(firstSource, firstUrl, secondSource, secondUrl);
+      renderComparisonReport(comparison);
+      status.textContent = "Comparación local terminada. No se consultaron los dominios ni su infraestructura.";
+    } catch (error) {
+      status.textContent = error.message || "No se pudieron comparar los archivos aportados.";
+    }
+  });
+  document.getElementById("fraudIntelForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudIntelStatus");
+    try {
+      const source = parsePublicIndicator(document.getElementById("fraudIntelSource").value);
+      if (source.url.protocol !== "https:") throw new Error("La fuente pública debe usar HTTPS.");
+      const campaign = document.getElementById("fraudIntelCampaign").value.trim().slice(0, 120);
+      const indicators = extractThreatIndicators(document.getElementById("fraudIntelText").value)
+        .map((candidate) => {
+          try { return parsePublicIndicator(candidate).url.href; } catch { return ""; }
+        })
+        .filter((indicator, index, all) => indicator && all.indexOf(indicator) === index);
+      if (!indicators.length) throw new Error("No se encontraron dominios o URLs públicas válidas en el texto.");
+      const records = readStoredList(INTEL_STORAGE_KEY, 100);
+      const createdAt = new Date().toISOString();
+      const newItems = indicators.map((indicator) => ({
+        id: crypto.randomUUID(),
+        campaign,
+        indicator,
+        source: source.url.href,
+        createdAt,
+      }));
+      saveStoredList(INTEL_STORAGE_KEY, [...newItems, ...records], 100);
+      event.currentTarget.reset();
+      renderIntelRecords();
+      status.textContent = `Se guardaron ${newItems.length} indicadores. No se guardó el texto completo del boletín.`;
+    } catch (error) {
+      status.textContent = error.message || "No se pudieron guardar los indicadores.";
+    }
+  });
+  document.getElementById("fraudTimelineTextForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("fraudTimelineTextStatus");
+    const parsed = parseDatedLines(document.getElementById("fraudTimelineMessages").value);
+    if (!parsed.events.length) {
+      status.textContent = "No encontré fechas válidas. Usa AAAA-MM-DD o DD/MM/AAAA al comienzo de cada línea.";
+      return;
+    }
+    const existing = readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS);
+    const added = parsed.events.map((item) => ({ ...item, id: crypto.randomUUID(), origin: "texto aportado" }));
+    saveStoredList(TIMELINE_STORAGE_KEY, [...added, ...existing], MAX_TIMELINE_EVENTS);
+    event.currentTarget.reset();
+    renderReconstructedTimeline();
+    status.textContent = `Se guardaron ${added.length} líneas fechadas; ${parsed.skipped.length} líneas sin fecha se omitieron.`;
+  });
+  document.getElementById("fraudTimelineImportFiles").addEventListener("click", async () => {
+    const input = document.getElementById("fraudTimelineFiles");
+    const status = document.getElementById("fraudTimelineFileStatus");
+    const files = [...(input.files || [])].slice(0, 10);
+    if (!files.length) {
+      status.textContent = "Selecciona al menos un archivo.";
+      return;
+    }
+    const added = [];
+    const issues = [];
+    for (const file of files) {
+      if (file.size > MAX_IMAGE_BYTES) {
+        issues.push(`${file.name}: supera 10 MB.`);
+        continue;
+      }
+      let metadata = {};
+      try {
+        metadata = await readLocalFileMetadata(file);
+      } catch (error) {
+        issues.push(`${file.name}: ${error.message || "no se leyeron metadatos"}. Se usará solo la fecha del archivo.`);
+      }
+      const candidates = [metadata.createdAt, metadata.date, metadata.modifiedAt, file.lastModified && new Date(file.lastModified).toISOString()];
+      const chosen = candidates.find((value) => value && Number.isFinite(Date.parse(value)));
+      if (!chosen) {
+        issues.push(`${file.name}: no tiene una fecha legible.`);
+        continue;
+      }
+      const basis = metadata.createdAt ? "fecha de creación del documento" :
+        metadata.date ? "fecha EXIF de la imagen" :
+          metadata.modifiedAt ? "fecha de modificación del documento" : "fecha de modificación del archivo";
+      added.push({
+        id: crypto.randomUUID(),
+        at: new Date(chosen).toISOString(),
+        title: `Archivo: ${file.name}`.slice(0, 160),
+        note: `Fecha sugerida por ${basis}. Confirma manualmente que corresponda al acontecimiento.`,
+        origin: "archivo aportado",
+      });
+    }
+    const existing = readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS);
+    saveStoredList(TIMELINE_STORAGE_KEY, [...added, ...existing], MAX_TIMELINE_EVENTS);
+    renderReconstructedTimeline();
+    status.textContent = `${added.length} fechas añadidas. ${issues.join(" ")}`.trim();
+    input.value = "";
+  });
+  document.getElementById("fraudTimelineManualForm").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const dateValue = document.getElementById("fraudTimelineDate").value;
+    const date = new Date(dateValue);
+    if (Number.isNaN(date.getTime())) return;
+    const events = readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS);
+    const eventItem = {
+      id: crypto.randomUUID(),
+      at: date.toISOString(),
+      title: document.getElementById("fraudTimelineTitle").value.trim().slice(0, 120),
+      note: document.getElementById("fraudTimelineDetail").value.trim().slice(0, 1200),
+      origin: "manual",
+    };
+    saveStoredList(TIMELINE_STORAGE_KEY, [eventItem, ...events], MAX_TIMELINE_EVENTS);
+    document.getElementById("fraudTimelineTitle").value = "";
+    document.getElementById("fraudTimelineDetail").value = "";
+    renderReconstructedTimeline();
+  });
+  document.getElementById("fraudTimelineClear").addEventListener("click", () => {
+    if (!readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS).length ||
+        !confirm("¿Borrar la cronología guardada solo en este dispositivo?")) return;
+    saveStoredList(TIMELINE_STORAGE_KEY, [], MAX_TIMELINE_EVENTS);
+    renderReconstructedTimeline();
+  });
   document.getElementById("fraudCaseForm").addEventListener("submit", (event) => {
     event.preventDefault();
     try {
@@ -1014,16 +1375,26 @@ function bindView() {
     const file = event.currentTarget.files?.[0];
     const status = document.getElementById("fraudPhotoStatus");
     const publicSearch = document.getElementById("fraudPhotoPublicSearch");
+    const stripButton = document.getElementById("fraudStripMetadata");
     document.getElementById("fraudPhotoResults").hidden = true;
     publicSearch.disabled = true;
+    publicSearch.hidden = true;
+    stripButton.disabled = true;
+    stripButton.hidden = true;
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
-      status.textContent = "Selecciona un JPG, PNG o WebP de hasta 10 MB.";
+    const isImage = ["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+      /\.(?:jpe?g|png|webp)$/i.test(file.name);
+    const isDocument = file.type === "application/pdf" || /\.pdf$/i.test(file.name) ||
+      file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(file.name);
+    if ((!isImage && !isDocument) || file.size > MAX_IMAGE_BYTES) {
+      status.textContent = "Selecciona JPG, PNG, WebP, PDF o DOCX de hasta 10 MB.";
       event.currentTarget.value = "";
       return;
     }
     try {
-      const metadata = findExif(await file.arrayBuffer());
+      const metadata = isImage
+        ? findExif(await file.arrayBuffer())
+        : await readDocumentMetadata(await file.arrayBuffer(), file.name, file.type);
       showPhotoMetadata(file, metadata, async () => {
         try {
           const blob = await stripPhotoMetadata(file);
@@ -1038,10 +1409,9 @@ function bindView() {
         } catch (error) {
           status.textContent = error.message || "No se pudo crear la copia limpia.";
         }
-      });
-      publicSearch.disabled = false;
-    } catch {
-      status.textContent = "No se pudieron leer metadatos de este archivo. La imagen no se subió.";
+      }, isImage);
+    } catch (error) {
+      status.textContent = error.message || "No se pudieron leer metadatos. El archivo no se subió.";
     }
   });
 
@@ -1073,6 +1443,183 @@ function renderHistoryFilter(cases, filter = "") {
     card.append(summary, open);
     list.append(card);
   }
+}
+
+function readStoredList(key, maximum = 300) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value) ? value.filter((item) => item && typeof item === "object").slice(0, maximum) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredList(key, items, maximum = 300) {
+  localStorage.setItem(key, JSON.stringify(items.slice(0, maximum)));
+}
+
+function addReportSection(container, title, values, renderValue = (value) => String(value)) {
+  const section = createNode("section", "fc-report-section");
+  section.append(createNode("h3", "", title));
+  if (!values?.length) {
+    section.append(createNode("p", "fc-report-empty", "No se encontró información visible en el archivo aportado."));
+  } else {
+    const list = createNode("ul", "fc-report-list");
+    for (const value of values) {
+      const item = createNode("li");
+      renderValue(item, value);
+      list.append(item);
+    }
+    section.append(list);
+  }
+  container.append(section);
+}
+
+function appendExternalLink(parent, label, href) {
+  const link = createNode("a", "", label);
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  parent.append(link);
+  return link;
+}
+
+function renderSiteReport(report) {
+  const container = document.getElementById("fraudSiteReport");
+  if (!container) return;
+  container.replaceChildren();
+  const summary = createNode("section", "fc-report-section");
+  summary.append(
+    createNode("h3", "", report.title || "Página sin título visible"),
+    createNode("p", "", report.pageUrl),
+    createNode("p", "", `${report.links.length} enlaces · ${report.resourceHosts.length} hosts de recursos · ${report.formCount} formularios`),
+  );
+  container.append(summary);
+  const tech = createNode("section", "fc-report-section");
+  tech.append(createNode("h3", "", "Tecnologías visibles"));
+  if (report.technologies.length) {
+    const badges = createNode("div", "fc-report-badges");
+    report.technologies.forEach((name) => badges.append(createNode("span", "fc-report-badge", name)));
+    tech.append(badges);
+  } else {
+    tech.append(createNode("p", "fc-report-empty", "No se encontraron marcadores visibles de tecnologías conocidas."));
+  }
+  container.append(tech);
+
+  addReportSection(container, "Redirecciones declaradas", report.redirects, (item, redirect) => {
+    item.append(createNode("strong", "", `${redirect.kind}: `));
+    appendExternalLink(item, redirect.url, redirect.url);
+  });
+  addReportSection(container, "Correos publicados", report.emails);
+  addReportSection(container, "Información empresarial publicada", report.business, (item, company) => {
+    const parts = [company.name && `Nombre: ${company.name}`, company.legalName && `Razón social: ${company.legalName}`, company.location && `Ubicación: ${company.location}`].filter(Boolean);
+    item.textContent = parts.join(" · ") || "Registro de organización";
+    if (company.url && /^https?:\/\//i.test(company.url)) {
+      item.append(document.createTextNode(" · "));
+      appendExternalLink(item, company.url, company.url);
+    }
+  });
+  addReportSection(container, "Redes sociales enlazadas", report.socials, (item, social) => {
+    item.append(document.createTextNode(`${social.network}: `));
+    appendExternalLink(item, social.url, social.url);
+  });
+  addReportSection(container, "Señales técnicas para revisar", report.securitySignals);
+  addReportSection(container, "Enlaces encontrados en el HTML", report.links.slice(0, 30), (item, link) => {
+    item.append(document.createTextNode(`${link.label || "Enlace"}: `));
+    appendExternalLink(item, link.url, link.url);
+  });
+}
+
+function renderComparisonReport(comparison) {
+  const container = document.getElementById("fraudCompareReport");
+  if (!container) return;
+  container.replaceChildren();
+  const summary = createNode("section", "fc-report-section");
+  summary.append(
+    createNode("h3", "", "Comparación de archivos"),
+    createNode("p", "", `${comparison.firstUrl} ↔ ${comparison.secondUrl}`),
+    createNode("p", "", comparison.warning),
+  );
+  container.append(summary);
+  addReportSection(container, "Tecnologías visibles en ambos archivos", comparison.sharedTechnologies);
+  addReportSection(container, "Hosts de recursos visibles en ambos archivos", comparison.sharedVisibleResourceHosts);
+}
+
+function renderIntelRecords() {
+  const container = document.getElementById("fraudIntelList");
+  if (!container) return;
+  const items = readStoredList(INTEL_STORAGE_KEY, 100);
+  container.replaceChildren();
+  if (!items.length) {
+    container.append(createNode("div", "fc-empty", "Todavía no hay indicadores aportados por el administrador."));
+    return;
+  }
+  for (const record of items) {
+    const card = createNode("article", "fc-intel-indicator");
+    card.append(createNode("h4", "", record.campaign || "Alerta sin nombre"));
+    card.append(createNode("p", "", `${record.indicator} · ${formatDate(record.createdAt, true)}`));
+    if (record.source) {
+      const meta = createNode("div", "fc-alert-meta");
+      appendExternalLink(meta, "Abrir fuente", record.source);
+      card.append(meta);
+    }
+    const remove = createNode("button", "fc-button fc-button-danger", "Eliminar");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      const next = readStoredList(INTEL_STORAGE_KEY, 100).filter((item) => item.id !== record.id);
+      saveStoredList(INTEL_STORAGE_KEY, next, 100);
+      renderIntelRecords();
+    });
+    card.append(remove);
+    container.append(card);
+  }
+}
+
+function renderReconstructedTimeline() {
+  const container = document.getElementById("fraudReconstructedTimeline");
+  if (!container) return;
+  const events = readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS)
+    .filter((event) => typeof event.at === "string" && typeof event.note === "string")
+    .sort((left, right) => left.at.localeCompare(right.at));
+  container.replaceChildren();
+  if (!events.length) {
+    container.append(createNode("div", "fc-reconstructed-empty", "La cronología está vacía. Aporta texto fechado o archivos para comenzar."));
+    return;
+  }
+  for (const event of events) {
+    const item = createNode("article", "fc-reconstructed-event");
+    const time = createNode("time", "", formatDate(event.at, true));
+    time.dateTime = event.at;
+    item.append(time, createNode("strong", "", event.title || "Acontecimiento aportado"), createNode("p", "", event.note));
+    const remove = createNode("button", "fc-button fc-button-danger", "Quitar");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      const next = readStoredList(TIMELINE_STORAGE_KEY, MAX_TIMELINE_EVENTS).filter((candidate) => candidate.id !== event.id);
+      saveStoredList(TIMELINE_STORAGE_KEY, next, MAX_TIMELINE_EVENTS);
+      renderReconstructedTimeline();
+    });
+    item.append(remove);
+    container.append(item);
+  }
+}
+
+function parseExifDate(value) {
+  const raw = String(value || "").trim();
+  const match = raw.match(/^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
+  const parsed = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6]))
+    : new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
+}
+
+async function readLocalFileMetadata(file) {
+  const image = ["image/jpeg", "image/png", "image/webp"].includes(file.type) || /\.(?:jpe?g|png|webp)$/i.test(file.name);
+  if (image) return { ...findExif(await file.arrayBuffer()), format: file.type || "Imagen" };
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name) ||
+      file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || /\.docx$/i.test(file.name)) {
+    return readDocumentMetadata(await file.arrayBuffer(), file.name, file.type);
+  }
+  return { format: file.type || "Archivo", modifiedAt: file.lastModified ? new Date(file.lastModified).toISOString() : "" };
 }
 
 let initialized = false;

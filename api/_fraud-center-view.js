@@ -76,17 +76,27 @@ const view = String.raw`
               <p class="fc-eyebrow">ESPACIO DE TRABAJO</p>
               <h3 id="fcWorkspaceTitle">Tus herramientas</h3>
             </div>
-            <span class="fc-card-index">01 — 06</span>
+            <span class="fc-card-index">01 — 10</span>
           </div>
           <nav class="fc-module-grid" aria-label="Módulos de investigación">
             <button class="fc-module-tile tile-alerts" type="button" data-fraud-open="alerts" data-fraud-tab="alerts">
               <span class="fc-module-icon icon-radar" aria-hidden="true"><i></i></span>
-              <span class="fc-module-copy"><strong>Alertas públicas</strong><small>Nuevas modalidades</small></span>
+              <span class="fc-module-copy"><strong>Inteligencia de amenazas</strong><small>Alertas e indicadores</small></span>
               <span class="fc-module-arrow" aria-hidden="true">↗</span>
             </button>
             <button class="fc-module-tile tile-search" type="button" data-fraud-open="search" data-fraud-tab="search">
               <span class="fc-module-icon icon-search" aria-hidden="true"></span>
               <span class="fc-module-copy"><strong>Buscar indicador</strong><small>Dominio o URL</small></span>
+              <span class="fc-module-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="fc-module-tile tile-site" type="button" data-fraud-open="site">
+              <span class="fc-module-icon icon-site" aria-hidden="true"></span>
+              <span class="fc-module-copy"><strong>Analizar página</strong><small>HTML aportado, local</small></span>
+              <span class="fc-module-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="fc-module-tile tile-authorized" type="button" data-fraud-open="authorized">
+              <span class="fc-module-icon icon-key" aria-hidden="true"></span>
+              <span class="fc-module-copy"><strong>Verificación autorizada</strong><small>Prueba DNS antes de revisar</small></span>
               <span class="fc-module-arrow" aria-hidden="true">↗</span>
             </button>
             <button class="fc-module-tile tile-cases" type="button" data-fraud-open="cases" data-fraud-tab="cases">
@@ -101,7 +111,17 @@ const view = String.raw`
             </button>
             <button class="fc-module-tile tile-photo" type="button" data-fraud-open="photo" data-fraud-tab="photo">
               <span class="fc-module-icon icon-image" aria-hidden="true"></span>
-              <span class="fc-module-copy"><strong>Metadatos de imagen</strong><small>Revisión en dispositivo</small></span>
+              <span class="fc-module-copy"><strong>Laboratorio de metadatos</strong><small>Imágenes y documentos</small></span>
+              <span class="fc-module-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="fc-module-tile tile-reputation" type="button" data-fraud-open="reputation">
+              <span class="fc-module-icon icon-shield" aria-hidden="true"></span>
+              <span class="fc-module-copy"><strong>Reputación y dominios</strong><small>Fuentes y comparación local</small></span>
+              <span class="fc-module-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="fc-module-tile tile-timeline" type="button" data-fraud-open="timeline">
+              <span class="fc-module-icon icon-timeline" aria-hidden="true"></span>
+              <span class="fc-module-copy"><strong>Reconstruir acontecimientos</strong><small>Cronología de pruebas aportadas</small></span>
               <span class="fc-module-arrow" aria-hidden="true">↗</span>
             </button>
             <button class="fc-module-tile tile-history" type="button" data-fraud-open="history" data-fraud-tab="history">
@@ -139,12 +159,26 @@ const view = String.raw`
         <span class="fc-local-badge"><span class="fc-status-dot"></span> Fuentes públicas</span>
       </div>
       <div class="fc-panel-heading">
-        <div><p class="fc-eyebrow">FUENTES OFICIALES</p><h2>Novedades de seguridad digital</h2><p>Boletines públicos de CERT.br y materiales de prevención. El contenido aparece en su idioma original.</p></div>
+        <div><p class="fc-eyebrow">FUENTES ABIERTAS</p><h2>Centro de inteligencia de amenazas</h2><p>Consulta alertas públicas y registra indicadores que tú aportes, sin visitar dominios ni ejecutar archivos.</p></div>
         <button id="fraudAlertsRefresh" class="fc-button fc-button-secondary" type="button"><span class="fc-refresh-icon" aria-hidden="true">↻</span> Actualizar alertas</button>
       </div>
       <div class="fc-module-note"><span class="fc-note-mark" aria-hidden="true">i</span><p>Una alerta describe información publicada por una fuente; no identifica ni acusa a personas.</p></div>
       <p id="fraudAlertsStatus" class="fc-status" role="status" aria-live="polite">Cargando fuentes oficiales…</p>
       <div id="fraudAlertsList" class="fc-alert-list" aria-live="polite"></div>
+      <section class="fc-intel-workspace" aria-labelledby="fraudIntelHeading">
+        <div class="fc-subsection-heading"><span class="fc-step-index">+</span><div><h3 id="fraudIntelHeading">Registrar indicadores de un boletín</h3><p>Analiza texto público que pegues aquí. Solo guarda dominios y URLs detectados.</p></div></div>
+        <form id="fraudIntelForm" class="fc-case-form">
+          <label for="fraudIntelCampaign">Campaña o alerta</label>
+          <input id="fraudIntelCampaign" type="text" maxlength="120" required placeholder="Nombre publicado por la fuente">
+          <label for="fraudIntelSource">Enlace HTTPS de la fuente</label>
+          <input id="fraudIntelSource" type="url" maxlength="2048" required placeholder="https://fuente.example/alerta">
+          <label for="fraudIntelText">Extracto público aportado</label>
+          <textarea id="fraudIntelText" rows="5" maxlength="8000" required placeholder="Pega solo el fragmento público que quieres revisar."></textarea>
+          <button class="fc-button" type="submit">Extraer indicadores <span aria-hidden="true">→</span></button>
+        </form>
+        <div id="fraudIntelStatus" class="fc-status" role="status" aria-live="polite"></div>
+        <div id="fraudIntelList" class="fc-alert-list"></div>
+      </section>
       <div class="fc-source-links">
         <a href="https://www.gov.br/cisc/pt-br/alertas-de-golpes-digitais" target="_blank" rel="noopener noreferrer">Alertas de golpes digitales · gov.br/CISC <span aria-hidden="true">↗</span></a>
         <a href="https://cert.br/" target="_blank" rel="noopener noreferrer">Centro de Estudios, Respuesta y Tratamiento de Incidentes · CERT.br <span aria-hidden="true">↗</span></a>
@@ -167,6 +201,109 @@ const view = String.raw`
       <p id="fraudSearchStatus" class="fc-status" role="status" aria-live="polite"></p>
       <div id="fraudSearchResults" class="fc-results"></div>
       <p class="fc-disclaimer">El análisis de esta página es local. Si abres una fuente externa, el dominio o URL se compartirá con ese servicio; revisa sus políticas y sus resultados por separado.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-page="site" aria-labelledby="fraudSiteHeading" hidden>
+      <div class="fc-module-topbar">
+        <button class="fc-page-back" type="button" data-fraud-back aria-label="Volver al centro">← <span>Centro</span></button>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> HTML LOCAL</span>
+        <span class="fc-local-badge">Sin conexión al dominio</span>
+      </div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">ANÁLISIS PASIVO</p><h2 id="fraudSiteHeading">Analizar una página aportada</h2><p>Revisa tecnologías visibles, enlaces, redirecciones declaradas, contactos empresariales, redes sociales y señales técnicas del HTML que pegues o selecciones.</p></div></div>
+      <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>El dominio no se visita.</strong><span>El archivo se procesa en este dispositivo; no hacemos rastreo, pruebas activas ni lectura de cabeceras remotas.</span></div></div>
+      <form id="fraudSiteForm" class="fc-case-form">
+        <label for="fraudSiteUrl">URL pública de referencia</label>
+        <input id="fraudSiteUrl" type="url" maxlength="2048" required placeholder="https://ejemplo.com">
+        <label for="fraudSiteHtmlFile">Seleccionar un archivo HTML guardado</label>
+        <input id="fraudSiteHtmlFile" class="fc-native-file" type="file" accept=".html,.htm,text/html">
+        <label for="fraudSiteSource">Código HTML guardado o pegado <span>(máximo 1 MB)</span></label>
+        <textarea id="fraudSiteSource" rows="9" maxlength="1000000" required placeholder="Pega aquí el código fuente que tú guardaste; no incluyas contraseñas ni datos privados."></textarea>
+        <button class="fc-button" type="submit">Analizar HTML localmente <span aria-hidden="true">→</span></button>
+      </form>
+      <p id="fraudSiteStatus" class="fc-status" role="status" aria-live="polite"></p>
+      <div id="fraudSiteReport" class="fc-analysis-report"></div>
+      <p class="fc-disclaimer">Las señales son orientativas. Las redirecciones declaradas no prueban la cadena real; la seguridad del servidor requiere una revisión autorizada por separado.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-page="authorized" aria-labelledby="fraudAuthorizedHeading" hidden>
+      <div class="fc-module-topbar">
+        <button class="fc-page-back" type="button" data-fraud-back aria-label="Volver al centro">← <span>Centro</span></button>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> VERIFICACIÓN AUTORIZADA</span>
+        <span class="fc-local-badge">Solo dominio verificado</span>
+      </div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">CONTROL DE DOMINIO</p><h2 id="fraudAuthorizedHeading">Verificación autorizada</h2><p>Primero demuestra control del DNS. Solo después se permite una petición HTTPS HEAD a la raíz del dominio.</p></div></div>
+      <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>Comprobación de bajo impacto.</strong><span>No se escanean puertos ni rutas, no se descargan páginas y no se siguen redirecciones. Solo se leen TLS y algunas cabeceras públicas.</span></div></div>
+      <form id="fraudAuthorizedForm" class="fc-case-form">
+        <label for="fraudAuthorizedDomain">Dominio HTTPS que controlas</label>
+        <input id="fraudAuthorizedDomain" type="url" maxlength="2048" required placeholder="https://ejemplo.com">
+        <button class="fc-button" type="submit">Generar prueba DNS TXT <span aria-hidden="true">→</span></button>
+      </form>
+      <section id="fraudDnsChallenge" class="fc-subtool" aria-labelledby="fraudDnsChallengeHeading" hidden>
+        <h3 id="fraudDnsChallengeHeading">Publica este registro DNS temporal</h3>
+        <p>Añade un registro TXT en el proveedor DNS. La verificación consulta DNS; no visita el sitio.</p>
+        <dl class="fc-dns-record">
+          <div><dt>Nombre</dt><dd id="fraudDnsRecordName"></dd></div>
+          <div><dt>Valor</dt><dd id="fraudDnsRecordValue"></dd></div>
+        </dl>
+        <div class="fc-action-row">
+          <button id="fraudVerifyDnsRecord" class="fc-button fc-button-secondary" type="button">Verificar registro TXT</button>
+          <button id="fraudCopyDnsRecord" class="fc-button fc-button-secondary" type="button">Copiar registro</button>
+        </div>
+        <p id="fraudDnsStatus" class="fc-status" role="status" aria-live="polite"></p>
+      </section>
+      <section id="fraudAuthorizedCheck" class="fc-subtool" aria-labelledby="fraudAuthorizedCheckHeading" hidden>
+        <h3 id="fraudAuthorizedCheckHeading">Comprobación HTTPS limitada</h3>
+        <p>El servidor valida el TXT otra vez, resuelve solo IPv4 pública, fija esa dirección y envía un único HEAD sin cookies. No lee el cuerpo ni sigue redirecciones.</p>
+        <button id="fraudRunAuthorizedCheck" class="fc-button" type="button" disabled>Comprobar HTTPS ahora <span aria-hidden="true">→</span></button>
+        <p id="fraudAuthorizedCheckStatus" class="fc-status" role="status" aria-live="polite"></p>
+        <div id="fraudAuthorizedCheckReport" class="fc-analysis-report"></div>
+      </section>
+      <p class="fc-disclaimer">Tras terminar, elimina el TXT temporal desde tu proveedor DNS. Los resultados técnicos son indicios, no una auditoría completa ni una conclusión sobre culpabilidad.</p>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-page="reputation" aria-labelledby="fraudReputationHeading" hidden>
+      <div class="fc-module-topbar">
+        <button class="fc-page-back" type="button" data-fraud-back aria-label="Volver al centro">← <span>Centro</span></button>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> REPUTACIÓN</span>
+        <span class="fc-local-badge">Consultas manuales</span>
+      </div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">FUENTES PÚBLICAS</p><h2 id="fraudReputationHeading">Reputación y comparación local</h2><p>Abre fuentes públicas por decisión propia o compara dos archivos HTML aportados.</p></div></div>
+      <section class="fc-subtool" aria-labelledby="fraudReputationCheckHeading">
+        <h3 id="fraudReputationCheckHeading">Consultar reputación del dominio</h3>
+        <p>Los proveedores reciben el dominio solo cuando tú abres su enlace. Esta página no envía consultas automáticamente.</p>
+        <form id="fraudReputationForm" class="fc-search-form">
+          <label for="fraudReputationDomain">Dominio público</label>
+          <div class="fc-search-row"><div class="fc-input-wrap"><span aria-hidden="true">⌕</span><input id="fraudReputationDomain" type="text" inputmode="url" maxlength="253" placeholder="ejemplo.com" required></div><button class="fc-button" type="submit">Ver fuentes <span aria-hidden="true">→</span></button></div>
+        </form>
+        <div id="fraudReputationLinks" class="fc-source-links"></div>
+        <p class="fc-disclaimer">Los resultados pueden ser incompletos o estar desactualizados; revisa la fecha, metodología y políticas de cada proveedor.</p>
+      </section>
+      <section class="fc-subtool" aria-labelledby="fraudCompareHeading">
+        <h3 id="fraudCompareHeading">Comparar dos archivos HTML</h3>
+        <p>Compara tecnologías visibles y hosts de recursos enlazados. No consulta DNS, direcciones IP ni infraestructura.</p>
+        <form id="fraudCompareForm" class="fc-compare-form">
+          <div class="fc-compare-grid">
+            <fieldset>
+              <legend>Primer dominio</legend>
+              <label for="fraudCompareUrlA">URL de referencia</label>
+              <input id="fraudCompareUrlA" type="url" maxlength="2048" required placeholder="https://primero.example">
+              <label for="fraudCompareFileA">HTML guardado</label>
+              <input id="fraudCompareFileA" class="fc-native-file" type="file" accept=".html,.htm,text/html" required>
+            </fieldset>
+            <fieldset>
+              <legend>Segundo dominio</legend>
+              <label for="fraudCompareUrlB">URL de referencia</label>
+              <input id="fraudCompareUrlB" type="url" maxlength="2048" required placeholder="https://segundo.example">
+              <label for="fraudCompareFileB">HTML guardado</label>
+              <input id="fraudCompareFileB" class="fc-native-file" type="file" accept=".html,.htm,text/html" required>
+            </fieldset>
+          </div>
+          <button class="fc-button" type="submit">Comparar localmente <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="fraudCompareStatus" class="fc-status" role="status" aria-live="polite"></p>
+        <div id="fraudCompareReport" class="fc-analysis-report"></div>
+        <p class="fc-disclaimer">Una coincidencia técnica visible no demuestra que los dominios tengan el mismo propietario o servidor.</p>
+      </section>
     </section>
 
     <section class="fc-panel" role="tabpanel" data-fraud-page="cases" data-fraud-panel="cases" aria-labelledby="fraudCasesHeading" hidden>
@@ -221,20 +358,20 @@ const view = String.raw`
         <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> METADATOS</span>
         <span class="fc-local-badge">Procesamiento local</span>
       </div>
-      <div class="fc-panel-heading"><div><p class="fc-eyebrow">PRIVACIDAD DE IMÁGENES</p><h2 id="fraudPhotoHeading">Revisar metadatos de una foto</h2><p>Los metadatos se revisan en este dispositivo. La búsqueda pública es opcional, manual y no identifica rostros.</p></div></div>
-      <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>El archivo no se sube desde esta aplicación.</strong><span>Solo se comparte con un servicio externo si lo eliges y cargas manualmente allí.</span></div></div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">PRIVACIDAD DE ARCHIVOS</p><h2 id="fraudPhotoHeading">Laboratorio de metadatos</h2><p>Consulta fechas, dispositivo y software en imágenes, además de propiedades disponibles en PDF y DOCX.</p></div></div>
+      <div class="fc-photo-boundary"><span class="fc-photo-lock" aria-hidden="true"></span><div><strong>Los archivos se analizan localmente.</strong><span>No se suben ni se guardan. La búsqueda externa está disponible solo para imágenes y requiere que tú las cargues manualmente.</span></div></div>
       <label class="fc-file-picker" for="fraudPhotoFile">
         <span class="fc-file-icon" aria-hidden="true">＋</span>
-        <span class="fc-file-copy"><strong>Selecciona una imagen</strong><small>JPG, PNG o WebP · hasta 10 MB · solo análisis local</small></span>
+        <span class="fc-file-copy"><strong>Selecciona una imagen o documento</strong><small>JPG, PNG, WebP, PDF o DOCX · hasta 10 MB · análisis local</small></span>
         <span class="fc-file-action">Elegir archivo</span>
-        <input id="fraudPhotoFile" type="file" accept="image/jpeg,image/png,image/webp">
+        <input id="fraudPhotoFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.docx">
       </label>
       <p id="fraudPhotoStatus" class="fc-status" role="status" aria-live="polite"></p>
       <div id="fraudPhotoResults" class="fc-photo-results" hidden>
         <div id="fraudPhotoMetadata" class="fc-metadata-list"></div>
-        <button id="fraudStripMetadata" class="fc-button fc-button-secondary" type="button" disabled>Crear copia sin metadatos</button>
-        <button id="fraudPhotoPublicSearch" class="fc-button fc-button-secondary fc-public-search" type="button" aria-haspopup="dialog" aria-controls="fraudPhotoSearchDialog" disabled>Buscar esta imagen en servicios externos</button>
-        <p class="fc-disclaimer">La copia se genera localmente. La imagen original no se modifica.</p>
+        <button id="fraudStripMetadata" class="fc-button fc-button-secondary" type="button" disabled hidden>Crear copia sin metadatos</button>
+        <button id="fraudPhotoPublicSearch" class="fc-button fc-button-secondary fc-public-search" type="button" aria-haspopup="dialog" aria-controls="fraudPhotoSearchDialog" disabled hidden>Buscar esta imagen en servicios externos</button>
+        <p id="fraudStripMetadataNote" class="fc-disclaimer">La copia limpia solo está disponible para imágenes compatibles; el documento original no se modifica.</p>
       </div>
       <dialog id="fraudPhotoSearchDialog" class="fc-photo-search-dialog" aria-labelledby="fraudPhotoSearchTitle" aria-describedby="fraudPhotoSearchNotice">
         <div class="fc-dialog-heading">
@@ -251,6 +388,48 @@ const view = String.raw`
           <button class="fc-dialog-close" type="submit">Cerrar</button>
         </form>
       </dialog>
+    </section>
+
+    <section class="fc-panel" role="tabpanel" data-fraud-page="timeline" aria-labelledby="fraudTimelineHeading" hidden>
+      <div class="fc-module-topbar">
+        <button class="fc-page-back" type="button" data-fraud-back aria-label="Volver al centro">← <span>Centro</span></button>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> CRONOLOGÍA</span>
+        <span class="fc-local-badge">Solo este dispositivo</span>
+      </div>
+      <div class="fc-panel-heading"><div><p class="fc-eyebrow">RECONSTRUCCIÓN LOCAL</p><h2 id="fraudTimelineHeading">Reconstruir acontecimientos</h2><p>Ordena mensajes con fechas visibles y fechas de archivos que tú aportes.</p></div></div>
+      <div class="fc-privacy-note"><strong>Privacidad:</strong> el contenido no se envía ni se conserva completo. No hay OCR; las capturas usan su fecha de archivo o EXIF disponible. Revisa manualmente cada fecha.</div>
+      <section class="fc-subtool" aria-labelledby="fraudTimelineMessageHeading">
+        <h3 id="fraudTimelineMessageHeading">Extraer fechas de texto aportado</h3>
+        <p>Pega mensajes o notas con una fecha por línea (AAAA-MM-DD o DD/MM/AAAA). Solo se guardan las líneas con fecha detectada.</p>
+        <form id="fraudTimelineTextForm" class="fc-case-form">
+          <label for="fraudTimelineMessages">Mensajes o notas</label>
+          <textarea id="fraudTimelineMessages" rows="6" maxlength="20000" placeholder="2026-12-22 14:30 — Mensaje de ejemplo aportado"></textarea>
+          <button class="fc-button fc-button-secondary" type="submit">Extraer fechas <span aria-hidden="true">→</span></button>
+        </form>
+        <p id="fraudTimelineTextStatus" class="fc-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="fc-subtool" aria-labelledby="fraudTimelineFileHeading">
+        <h3 id="fraudTimelineFileHeading">Añadir fechas de archivos</h3>
+        <p>Lee metadatos locales de imágenes y PDF/DOCX, o la fecha de modificación de otros archivos. No extrae texto de capturas.</p>
+        <label for="fraudTimelineFiles">Archivos aportados</label>
+        <input id="fraudTimelineFiles" class="fc-native-file" type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.pdf,.docx,.txt,.eml">
+        <button id="fraudTimelineImportFiles" class="fc-button fc-button-secondary" type="button">Agregar fechas de archivos</button>
+        <p id="fraudTimelineFileStatus" class="fc-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="fc-subtool" aria-labelledby="fraudTimelineManualHeading">
+        <h3 id="fraudTimelineManualHeading">Corregir o añadir un acontecimiento</h3>
+        <form id="fraudTimelineManualForm" class="fc-case-form">
+          <label for="fraudTimelineDate">Fecha y hora</label>
+          <input id="fraudTimelineDate" type="datetime-local" required>
+          <label for="fraudTimelineTitle">Acontecimiento</label>
+          <input id="fraudTimelineTitle" type="text" maxlength="120" required placeholder="Qué ocurrió">
+          <label for="fraudTimelineDetail">Detalles verificables</label>
+          <textarea id="fraudTimelineDetail" rows="3" maxlength="1200" required placeholder="Describe el hecho sin atribuir culpabilidad."></textarea>
+          <button class="fc-button" type="submit">Añadir a la cronología <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+      <div class="fc-panel-heading fc-reconstructed-heading"><div><p class="fc-eyebrow">ORDEN CRONOLÓGICO</p><h2>Cronología reconstruida</h2></div><button id="fraudTimelineClear" class="fc-button fc-button-danger" type="button">Borrar cronología</button></div>
+      <div id="fraudReconstructedTimeline" class="fc-reconstructed-timeline"></div>
     </section>
 
     <section class="fc-panel" role="tabpanel" data-fraud-page="history" data-fraud-panel="history" aria-labelledby="fraudHistoryHeading" hidden>
