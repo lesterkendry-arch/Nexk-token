@@ -156,6 +156,7 @@
             cursor: pointer;
             transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
         }
+        a.entry-choice { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
         .entry-choice:hover { transform: translateY(-1px); }
         .entry-choice:focus-visible { outline: 3px solid #f9fafb; outline-offset: 3px; }
         .entry-choice-primary {
@@ -1473,7 +1474,7 @@
         <div class="entry-gate-actions">
             <button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
             <button class="entry-choice entry-choice-secondary" type="button" onclick="entrarJuegosProximamente()">Centro Antifraude</button>
-            <button class="entry-choice entry-choice-secondary" type="button" onclick="abrirLugaresPruebas()">Lugares de pruebas de mis páginas web</button>
+            <a class="entry-choice entry-choice-secondary" href="/dios.html" onclick="abrirLugaresPruebas(); return false;">Lugares de pruebas de mis páginas web</a>
             <p id="entryGateError" class="games-copy" role="alert" hidden></p>
         </div>
     </div>
@@ -3363,7 +3364,10 @@
           }
       };
       window.entrarJuegosProximamente = () => window.abrirSeccionPortal('game');
-      window.abrirLugaresPruebas = () => window.abrirCentroAlertas?.('tool-f');
+      window.abrirLugaresPruebas = () => {
+          window.history.replaceState(null, '', '/dios.html');
+          return window.abrirCentroAlertas?.('tool-f');
+      };
 
       document.getElementById('walletAvatarFile').addEventListener('change', async (event) => {
           const file = event.target.files?.[0];
