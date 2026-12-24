@@ -1473,8 +1473,7 @@
     <div id="entryGate" class="entry-gate" aria-label="Selecciona una opción">
         <div class="entry-gate-actions">
             <button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
-            <button class="entry-choice entry-choice-secondary" type="button" onclick="entrarJuegosProximamente()">Centro Antifraude</button>
-            <a class="entry-choice entry-choice-secondary" href="/dios.html" onclick="abrirLugaresPruebas(); return false;">Lugares de pruebas de mis páginas web</a>
+            <a class="entry-choice entry-choice-secondary" href="/dios.html" onclick="abrirDios(); return false;">Dios</a>
             <p id="entryGateError" class="games-copy" role="alert" hidden></p>
         </div>
     </div>
@@ -3364,7 +3363,7 @@
           }
       };
       window.entrarJuegosProximamente = () => window.abrirSeccionPortal('game');
-      window.abrirLugaresPruebas = () => {
+      window.abrirDios = () => {
           window.history.replaceState(null, '', '/dios.html');
           return window.abrirCentroAlertas?.('tool-f');
       };

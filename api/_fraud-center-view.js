@@ -447,13 +447,13 @@ const view = String.raw`
     <section class="fc-panel" role="tabpanel" data-fraud-page="tool-f" aria-labelledby="fraudToolFHeading" hidden>
       <div class="fc-module-topbar">
         <button class="fc-page-back" type="button" data-fraud-exit aria-label="Volver a las opciones">← <span>Volver</span></button>
-        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> HERRAMIENTA F</span>
+        <span class="fc-breadcrumb">HERRAMIENTAS <b>/</b> DIOS HTML</span>
         <span class="fc-local-badge">Solo este navegador</span>
       </div>
       <div class="fc-panel-heading">
         <div>
           <p class="fc-eyebrow">ESPACIO PERSONAL</p>
-          <h2 id="fraudToolFHeading">Herramienta F</h2>
+          <h2 id="fraudToolFHeading">Dios HTML</h2>
           <p>Pega tu HTML y pulsa Probar para abrirlo en un marco aislado. Solo podrá cargar recursos y conectar con dominios propios verificados.</p>
         </div>
       </div>

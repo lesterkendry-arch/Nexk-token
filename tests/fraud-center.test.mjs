@@ -38,12 +38,14 @@ const view = (await import("../api/_fraud-center-view.js")).default;
 const client = await readFile(new URL("../fraud-center.js", import.meta.url), "utf8");
 
 test("public entry uses the requested name and opens the center with Google verification", () => {
-  assert.match(page, /onclick="entrarJuegosProximamente\(\)">Centro Antifraude<\/button>/);
-  assert.match(page, /onclick="abrirLugaresPruebas\(\)">Lugares de pruebas de mis páginas web<\/button>/);
+  assert.match(page, /<button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal\(\)">Invertir en NEX Token<\/button>/);
+  assert.doesNotMatch(page, /class="entry-choice entry-choice-secondary"[^>]*>Centro Antifraude<\/button>/);
+  assert.match(page, /<a class="entry-choice entry-choice-secondary" href="\/dios\.html" onclick="abrirDios\(\); return false;">Dios<\/a>/);
+  assert.doesNotMatch(page, /Lugares de pruebas de mis páginas web/);
   assert.match(page, /data-portal-section="game" onclick="abrirSeccionPortal\('game'\)" aria-current="page">Centro Antifraude<\/button>/);
   assert.match(page, /window\.abrirSeccionPortal = async function\(section\) \{\s*if \(!\['game', 'wallet'\]\.includes\(section\)\) return;\s*if \(section === 'game'\) return window\.abrirCentroAlertas\?\.\(\);/);
   assert.match(page, /window\.entrarJuegosProximamente = \(\) => window\.abrirSeccionPortal\('game'\)/);
-  assert.match(page, /window\.abrirLugaresPruebas = \(\) => window\.abrirCentroAlertas\?\.\('tool-f'\)/);
+  assert.match(page, /window\.abrirDios = \(\) => \{\s*window\.history\.replaceState\(null, '', '\/dios\.html'\);\s*return window\.abrirCentroAlertas\?\.\('tool-f'\);\s*\}/);
   assert.match(page, /window\.verificarAccesoCentroAlertas = async function\(\)/);
   assert.match(page, /prompt: 'select_account'/);
   assert.match(page, /fetch\('\/api\/fraud-center-access'/);
@@ -63,7 +65,7 @@ test("each module opens as its own screen and returns to the dashboard", () => {
   }
   assert.match(view, /data-fraud-open="search"/);
   assert.match(view, /data-fraud-page="tool-f"/);
-  assert.match(view, /<h2 id="fraudToolFHeading">Herramienta F<\/h2>/);
+  assert.match(view, /<h2 id="fraudToolFHeading">Dios HTML<\/h2>/);
   assert.match(view, /data-fraud-back/);
   assert.match(client, /function showFraudPage\(pageName\)/);
   assert.match(client, /showFraudPage\("home"\)/);
