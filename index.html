@@ -1473,7 +1473,7 @@
     <div id="entryGate" class="entry-gate" aria-label="Selecciona una opción">
         <div class="entry-gate-actions">
             <button class="entry-choice entry-choice-primary" type="button" onclick="mostrarAccesoNormal()">Invertir en NEX Token</button>
-            <a class="entry-choice entry-choice-secondary" href="/dios.html" onclick="abrirDios(); return false;">Dios</a>
+            <a class="entry-choice entry-choice-secondary" href="/Dios.html" onclick="abrirDios(); return false;">Dios</a>
             <p id="entryGateError" class="games-copy" role="alert" hidden></p>
         </div>
     </div>
@@ -3364,8 +3364,19 @@
       };
       window.entrarJuegosProximamente = () => window.abrirSeccionPortal('game');
       window.abrirDios = () => {
-          window.history.replaceState(null, '', '/dios.html');
-          return window.abrirCentroAlertas?.('tool-f');
+          const error = document.getElementById('entryGateError');
+          error.hidden = true;
+          window.verificarAccesoCentroAlertas?.().then((authorized) => {
+              if (authorized) {
+                  window.location.assign('/Dios.html');
+                  return;
+              }
+              error.textContent = '¡Caíste por chismoso! Esta página es solo para la cuenta administradora.';
+              error.hidden = false;
+          }).catch((reason) => {
+              error.textContent = reason?.message || 'No se pudo verificar la cuenta de Google.';
+              error.hidden = false;
+          });
       };
 
       document.getElementById('walletAvatarFile').addEventListener('change', async (event) => {
