@@ -3,265 +3,568 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DIOS — panel de auditoría para mis dominios</title>
+<title>DIOS SOC — Centro de Auditoría y Reparación</title>
 </head>
-<body style="margin:0;background:#05080a">
-<div class="wrap">
+<body>
+<div class="app">
 <style>
-  .wrap{font-family:ui-sans-serif,system-ui,"Segoe UI",Roboto,Arial;color:#dbe7f0;background:#080b0f;border:1px solid #16202b;border-radius:16px;overflow:hidden}
-  .wrap *{box-sizing:border-box}
-  header{padding:16px 18px;background:linear-gradient(135deg,#0d1b17,#0a1219 60%,#101a2a);border-bottom:1px solid #16202b}
-  h1{margin:0;font-size:22px;letter-spacing:.22em;color:#3ff0b8;font-weight:800}
-  h1 span{color:#7dd3fc}
-  .sub{margin:6px 0 0;font-size:12px;color:#7b8fa1;line-height:1.5}
-  nav{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#0b1116;border-bottom:1px solid #16202b}
-  nav button{background:#121a22;border:1px solid #1e2b38;color:#9fb4c4;padding:8px 11px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer}
-  nav button:hover{border-color:#2c4256;color:#cfe6f5}
-  nav button.on{background:#0e2a22;border-color:#25c99a;color:#4ef0bb}
-  main{padding:16px}
-  section{display:none}
+  :root{
+    --bg:#06090e;
+    --bg2:#0b1018;
+    --panel:#0e1520;
+    --panel2:#121c2a;
+    --line:#1d2b3f;
+    --line2:#273b54;
+    --txt:#e5eef7;
+    --muted:#7e95b0;
+    --accent:#00e5a8;
+    --accent2:#00b8ff;
+    --purple:#8b5cf6;
+    --crit:#ff4769;
+    --high:#ff8f3c;
+    --med:#ffd147;
+    --low:#38bdf8;
+    --ok:#00e5a8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(0,229,168,.09), transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, rgba(0,184,255,.08), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    min-height:100vh;
+  }
+  .app{display:grid;grid-template-columns:255px 1fr;min-height:100vh}
+  /* SIDEBAR */
+  aside{
+    background:linear-gradient(180deg,#090e16,#070b12);
+    border-right:1px solid var(--line);
+    padding:20px 14px;
+    display:flex;flex-direction:column;gap:16px;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+  }
+  .brand{display:flex;align-items:center;gap:11px;padding:6px 8px 14px;border-bottom:1px solid var(--line)}
+  .logo{
+    width:40px;height:40px;border-radius:11px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    display:grid;place-items:center;color:#041016;font-weight:900;font-size:18px;
+    box-shadow:0 0 22px rgba(0,229,168,.35);
+  }
+  .brand h1{font-size:18px;letter-spacing:.18em;color:#fff;font-weight:800;line-height:1}
+  .brand small{font-size:10px;color:var(--accent);letter-spacing:.12em;text-transform:uppercase;display:block;margin-top:4px}
+  .nav-lbl{font-size:10px;color:#4f6682;text-transform:uppercase;letter-spacing:.14em;padding:0 10px;margin-top:4px}
+  nav{display:flex;flex-direction:column;gap:4px}
+  nav button{
+    background:transparent;border:1px solid transparent;color:var(--muted);
+    padding:10px 12px;border-radius:10px;font-size:12.5px;font-weight:600;
+    cursor:pointer;display:flex;align-items:center;gap:10px;text-align:left;
+    transition:.18s ease;
+  }
+  nav button .ico{width:20px;text-align:center;font-size:14px;opacity:.85}
+  nav button:hover{background:#101926;color:#d6e6f5;border-color:#1c2b3d}
+  nav button.on{
+    background:linear-gradient(90deg,rgba(0,229,168,.15),rgba(0,184,255,.06));
+    border-color:rgba(0,229,168,.42);color:#fff;
+    box-shadow:inset 3px 0 0 var(--accent);
+  }
+  .allow-box{
+    margin-top:auto;background:#0b121c;border:1px solid var(--line);
+    border-radius:12px;padding:12px;
+  }
+  .allow-box b{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+  .dot-live{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.85)}}
+  .chip-dom{
+    width:100%;display:block;text-align:left;margin-bottom:6px;
+    background:#101a28;border:1px solid var(--line);color:#b9d0e6;
+    padding:7px 9px;border-radius:8px;font-size:11.5px;cursor:pointer;
+    transition:.15s;font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  .chip-dom:last-child{margin-bottom:0}
+  .chip-dom:hover,.chip-dom.sel{border-color:var(--accent);color:#fff;background:#0f2627}
+
+  /* MAIN */
+  .main-wrap{display:flex;flex-direction:column;min-width:0}
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:14px 22px;border-bottom:1px solid var(--line);
+    background:rgba(9,14,22,.82);backdrop-filter:blur(10px);
+    position:sticky;top:0;z-index:20;
+  }
+  .topbar-title h2{font-size:16px;color:#fff;font-weight:700}
+  .topbar-title p{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .status-pill{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;
+    background:#0d1a22;border:1px solid var(--line2);color:#9cc2db;
+  }
+  main{padding:20px 22px 40px;max-width:1400px;width:100%}
+  section{display:none;animation:fade .22s ease}
   section.on{display:block}
-  .card{background:#0d141b;border:1px solid #18232e;border-radius:12px;padding:14px;margin-bottom:12px}
-  .row{display:flex;flex-wrap:wrap;gap:8px}
-  input[type=text]{flex:1;min-width:180px;background:#0a1016;border:1px solid #1e2b38;color:#e6f2fa;padding:11px 12px;border-radius:9px;font-size:13px;outline:none}
-  input[type=text]:focus{border-color:#25c99a;box-shadow:0 0 0 3px rgba(37,201,154,.12)}
-  .btn{background:#12302a;border:1px solid #1f8f6f;color:#5ef0c0;padding:11px 14px;border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block}
-  .btn:hover{background:#154035}
-  .btn.alt{background:#141d27;border-color:#284053;color:#a9c6db}
-  .btn.alt:hover{background:#1a2733}
-  .btn.warn{background:#2d1a12;border-color:#8a4a1f;color:#ffb277}
-  .btn.warn:hover{background:#3a2116}
-  .btn.sm{padding:6px 9px;font-size:11px;border-radius:7px}
-  .muted{color:#71879a;font-size:11.5px;line-height:1.55}
-  h2{font-size:13px;margin:0 0 10px;color:#8fd7ff;letter-spacing:.06em;text-transform:uppercase}
-  h3{font-size:12px;margin:14px 0 6px;color:#9db4c6}
-  .res{border:1px solid #18232e;border-radius:10px;padding:11px;margin-bottom:9px;background:#0b1218}
-  .res a.t{color:#7dd3fc;font-size:13.5px;font-weight:600;text-decoration:none;display:block;margin-bottom:3px}
-  .res .u{font-size:11px;color:#4ea87f;word-break:break-all;margin-bottom:6px}
-  .res .s{font-size:12px;color:#93a7b8;line-height:1.5;margin-bottom:8px}
-  pre{background:#070c11;border:1px solid #16202b;border-radius:9px;padding:10px;font-size:11px;overflow-x:auto;color:#9fe8c9;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-  .log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:#7fb79c;background:#070c11;border:1px solid #16202b;border-radius:9px;padding:9px;max-height:150px;overflow:auto;margin-top:10px}
-  .logline{padding:1px 0}
-  .sev{font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 7px;border-radius:5px;text-transform:uppercase}
-  .s-crit{background:#3d1218;color:#ff8090;border:1px solid #7a2330}
-  .s-high{background:#3a1f10;color:#ffab6b;border:1px solid #7a431f}
-  .s-med{background:#33290e;color:#ffd97a;border:1px solid #6e5a1c}
-  .s-low{background:#102a33;color:#7fd8ef;border:1px solid #1e5566}
-  .s-ok{background:#0f2e22;color:#5ef0b8;border:1px solid #1d6e51}
-  .find{border:1px solid #1c2833;border-left:3px solid #2b3d4d;border-radius:9px;padding:11px;margin-bottom:9px;background:#0b1218}
-  .find.crit{border-left-color:#e05263}.find.high{border-left-color:#e8862f}.find.med{border-left-color:#d4b03a}.find.low{border-left-color:#3ea8c4}.find.ok{border-left-color:#22c795}
-  .find .fh{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
-  .find .ft{font-size:12.5px;font-weight:700;color:#e2eefa}
-  .find p{font-size:11.5px;color:#8fa5b7;line-height:1.55;margin:5px 0}
-  .find .ev{font-family:ui-monospace,monospace;font-size:10.5px;color:#6fa9c9;background:#070c11;border-radius:6px;padding:6px;margin:6px 0;word-break:break-all}
-  .score{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-  .ring{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#22c795 0deg,#1b2833 0deg);position:relative;flex:0 0 auto}
-  .ring i{width:70px;height:70px;border-radius:50%;background:#0b1218;display:grid;place-items:center;font-style:normal;font-size:22px;font-weight:800;color:#e6f2fa}
-  .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 10px;font-size:12px}
-  .kv b{color:#7b93a6;font-weight:600}
-  .kv span{color:#cfe0ee;word-break:break-word}
-  iframe{width:100%;border:1px solid #18232e;border-radius:10px;background:#070c11}
-  ul.lgpd{font-size:12px;color:#93a7b8;line-height:1.7;padding-left:18px;margin:6px 0}
-  .foot{padding:12px 16px;border-top:1px solid #16202b;background:#0a1015;font-size:10.5px;color:#5d7486;line-height:1.6}
-  .grp{border:1px dashed #1d2b38;border-radius:10px;padding:10px;margin-bottom:10px}
-  .grp b{display:block;font-size:11px;color:#6f8ba0;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
-  .allow-banner{background:#0e241f;border:1px solid #1d6e51;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:11.5px;color:#9fe8c9}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* GRIDS & CARDS */
+  .grid{display:grid;gap:14px}
+  .g-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g-2-1{grid-template-columns:1.35fr .65fr}
+  .card{
+    background:linear-gradient(180deg,rgba(16,24,36,.95),rgba(12,18,28,.95));
+    border:1px solid var(--line);border-radius:14px;padding:16px;
+    box-shadow:0 10px 28px rgba(0,0,0,.28);
+  }
+  .card-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .card-hd h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8fd7ff;font-weight:700}
+  .muted{color:var(--muted);font-size:12px;line-height:1.55}
+
+  /* KPI */
+  .kpi{position:relative;overflow:hidden}
+  .kpi::after{content:"";position:absolute;right:-20px;top:-20px;width:85px;height:85px;border-radius:50%;background:radial-gradient(circle,var(--kc,rgba(0,229,168,.18)),transparent 70%)}
+  .kpi .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .kpi .val{font-size:28px;font-weight:800;color:#fff;margin:6px 0 4px;line-height:1}
+  .kpi .sub{font-size:11px;color:#89a5c0}
+
+  /* INPUTS & BUTTONS */
+  .row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+  input[type=text],select{
+    flex:1;min-width:190px;background:#070c13;border:1px solid var(--line2);
+    color:#fff;padding:11px 14px;border-radius:10px;font-size:13px;outline:none;transition:.15s;
+  }
+  input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,229,168,.15)}
+  .btn{
+    background:linear-gradient(135deg,#00d9a0,#00b0ff);
+    border:none;color:#031218;padding:10px 15px;border-radius:10px;
+    font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap;
+    text-decoration:none;display:inline-flex;align-items:center;gap:7px;
+    transition:.16s ease;box-shadow:0 4px 16px rgba(0,217,160,.22);
+  }
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+  .btn:active{transform:translateY(0)}
+  .btn.alt{
+    background:#131f2e;border:1px solid var(--line2);color:#cfe4f7;box-shadow:none;
+  }
+  .btn.alt:hover{background:#1a2b40;border-color:#3a587a}
+  .btn.fix{
+    background:linear-gradient(135deg,#8b5cf6,#00b8ff);color:#fff;
+    box-shadow:0 4px 16px rgba(139,92,246,.28);
+  }
+  .btn.warn{
+    background:linear-gradient(135deg,#ff8f3c,#ff4769);color:#fff;
+    box-shadow:0 4px 16px rgba(255,71,105,.25);
+  }
+  .btn.ok{
+    background:rgba(0,229,168,.14);border:1px solid var(--accent);color:var(--accent);box-shadow:none;
+  }
+  .btn.sm{padding:6px 10px;font-size:11.5px;border-radius:8px;font-weight:700}
+
+  /* LIVE PROGRESS */
+  .prog-wrap{
+    background:#070c13;border:1px solid var(--line);border-radius:12px;
+    padding:14px;margin-top:12px;display:none;
+  }
+  .prog-wrap.on{display:block}
+  .prog-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .prog-stage{font-size:12.5px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
+  .spinner{width:14px;height:14px;border:2px solid rgba(0,229,168,.25);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .prog-pct{font-family:ui-monospace,monospace;font-size:13px;font-weight:800;color:var(--accent)}
+  .bar-bg{height:10px;background:#101926;border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .bar-fill{
+    height:100%;width:0%;border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2),var(--purple));
+    background-size:200% 100%;animation:shimmer 1.6s linear infinite;
+    transition:width .25s ease;
+  }
+  @keyframes shimmer{0%{background-position:0 0}100%{background-position:200% 0}}
+  .steps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-top:10px}
+  .step-pill{
+    font-size:10.5px;padding:6px 8px;border-radius:7px;background:#0c1420;
+    border:1px solid var(--line);color:#6e849e;display:flex;align-items:center;gap:6px;
+  }
+  .step-pill.run{border-color:var(--accent2);color:#fff;background:#0f2033}
+  .step-pill.done{border-color:rgba(0,229,168,.4);color:var(--accent);background:#0c221f}
+  .step-pill.err{border-color:rgba(255,71,105,.45);color:var(--crit);background:#241118}
+
+  /* CANVAS CHARTS */
+  .chart-box{position:relative;width:100%;display:flex;align-items:center;justify-content:center}
+  canvas{max-width:100%}
+  .bars{display:flex;flex-direction:column;gap:10px;width:100%}
+  .brow .bl{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px}
+  .brow .bt{height:9px;background:#0b121b;border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+  .brow .bf{height:100%;border-radius:999px;transition:width .5s ease}
+
+  /* LOG */
+  .log{
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;
+    color:#8ad8bc;background:#060a10;border:1px solid var(--line);
+    border-radius:10px;padding:10px;max-height:175px;overflow-y:auto;line-height:1.55;
+  }
+  .logline{padding:1px 0;border-bottom:1px dashed rgba(255,255,255,.04)}
+  .logline .ts{color:#49617a;margin-right:6px}
+  .logline.ok{color:#00e5a8}.logline.warn{color:#ffd147}.logline.err{color:#ff6b85}.logline.info{color:#66ccff}
+
+  /* FINDINGS */
+  .sev{font-size:10px;font-weight:800;letter-spacing:.08em;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+  .s-crit{background:rgba(255,71,105,.16);color:#ff7b93;border:1px solid rgba(255,71,105,.45)}
+  .s-high{background:rgba(255,143,60,.16);color:#ffb074;border:1px solid rgba(255,143,60,.45)}
+  .s-med{background:rgba(255,209,71,.15);color:#ffe07d;border:1px solid rgba(255,209,71,.4)}
+  .s-low{background:rgba(56,189,248,.14);color:#7dd3fc;border:1px solid rgba(56,189,248,.4)}
+  .s-ok{background:rgba(0,229,168,.14);color:#5ef0c0;border:1px solid rgba(0,229,168,.4)}
+  .find{
+    border:1px solid var(--line);border-left:4px solid #2b3d4d;border-radius:12px;
+    padding:14px;margin-bottom:11px;background:#0a111a;transition:.16s;
+  }
+  .find:hover{border-color:var(--line2)}
+  .find.crit{border-left-color:var(--crit)}
+  .find.high{border-left-color:var(--high)}
+  .find.med{border-left-color:var(--med)}
+  .find.low{border-left-color:var(--low)}
+  .find.ok{border-left-color:var(--ok)}
+  .find.fixed{border-left-color:var(--purple);opacity:.82;background:#101222}
+  .find .fh{display:flex;gap:9px;align-items:center;margin-bottom:7px;flex-wrap:wrap}
+  .find .ft{font-size:13.5px;font-weight:700;color:#fff}
+  .find p{font-size:12px;color:#9bb0c6;line-height:1.6;margin:5px 0}
+  .find .ev{font-family:ui-monospace,monospace;font-size:11px;color:#72c7ff;background:#060a10;border:1px solid var(--line);border-radius:7px;padding:7px 9px;margin:7px 0;word-break:break-all}
+  pre{
+    background:#05090f;border:1px solid var(--line);border-radius:9px;
+    padding:11px;font-size:11.5px;overflow-x:auto;color:#9fe8c9;
+    line-height:1.55;white-space:pre-wrap;word-break:break-word;margin:7px 0;
+  }
+
+  /* MISC */
+  .res{border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:10px;background:#0a111a}
+  .res a.t{color:#66ccff;font-size:13.5px;font-weight:700;text-decoration:none;display:block;margin-bottom:3px}
+  .res .u{font-size:11px;color:var(--accent);word-break:break-all;margin-bottom:6px}
+  .res .s{font-size:12px;color:#9bb0c6;line-height:1.5;margin-bottom:9px}
+  .kv{display:grid;grid-template-columns:145px 1fr;gap:8px 12px;font-size:12.5px}
+  .kv b{color:#7892ad;font-weight:600}
+  .kv span{color:#e6f2fa;word-break:break-word;white-space:pre-wrap}
+  .grp{border:1px dashed var(--line2);border-radius:11px;padding:12px;margin-bottom:11px;background:#090f17}
+  .grp b{display:block;font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:.09em;margin-bottom:9px}
+  iframe{width:100%;border:1px solid var(--line);border-radius:11px;background:#060a10}
+  ul.lgpd{font-size:12.5px;color:#a0b5cb;line-height:1.75;padding-left:18px}
+  .badge-fixed{font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;background:rgba(139,92,246,.22);color:#c4b5fd;border:1px solid rgba(139,92,246,.5);text-transform:uppercase}
+
+  /* MODAL REPARACIÓN */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(3,6,11,.8);backdrop-filter:blur(6px);
+    display:none;align-items:center;justify-content:center;z-index:100;padding:16px;
+  }
+  .modal-bg.on{display:flex}
+  .modal{
+    background:#0d1420;border:1px solid var(--line2);border-radius:16px;
+    width:100%;max-width:780px;max-height:90vh;display:flex;flex-direction:column;
+    box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden;
+  }
+  .modal-hd{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#0a1019}
+  .modal-hd h3{font-size:14px;color:#fff}
+  .modal-bd{padding:16px 18px;overflow-y:auto}
+  .modal-ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;background:#0a1019}
+
+  /* RESPONSIVE */
+  @media(max-width:1024px){
+    .app{grid-template-columns:1fr}
+    aside{position:static;height:auto;border-right:none;border-bottom:1px solid var(--line)}
+    nav{flex-direction:row;flex-wrap:wrap}
+    .g-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .g-2-1,.g-2,.g-3{grid-template-columns:1fr}
+  }
+  @media(max-width:560px){
+    .g-4{grid-template-columns:1fr}
+    main{padding:14px}
+    .kv{grid-template-columns:1fr}
+  }
 </style>
 
-<header>
-  <h1>DIOS<span> // mis dominios</span></h1>
-  <p class="sub">Auditoría de seguridad, cabeceras, rutas, puertos, RDAP/DNS y correcciones copiables restringidos exclusivamente a tu lista blanca de dominios propios. También incluye búsqueda web general, mapas públicos y consultas oficiales de CNPJ/CEP en Brasil.</p>
-</header>
-
-<nav>
-  <button class="on" data-t="buscar">1. Buscar en la web</button>
-  <button data-t="dominio">2. Dueño del dominio</button>
-  <button data-t="seguranca">3. Auditoría de seguridad</button>
-  <button data-t="arsenal">4. Arsenal y dorks</button>
-  <button data-t="cameras">5. Mapa y webcams</button>
-  <button data-t="br">6. Datos BR</button>
-  <button data-t="legal">7. Normas y LGPD</button>
-</nav>
-
-<main>
-
-<div class="allow-banner" id="allow-banner"></div>
-
-<section id="s-buscar" class="on">
-  <div class="card">
-    <h2>Búsqueda general</h2>
-    <div class="row">
-      <input type="text" id="q-web" placeholder="Escribe cualquier tema, noticia o consulta técnica...">
-      <button class="btn" id="go-web">Buscar ahora</button>
-      <button class="btn alt" id="clr-web">Limpiar</button>
+<aside>
+  <div class="brand">
+    <div class="logo">D</div>
+    <div>
+      <h1>DIOS</h1>
+      <small>Security Ops Center</small>
     </div>
-    <p class="muted" style="margin:9px 0 0">Motores directos:
-      <a class="btn sm alt" id="lnk-g" target="_blank" rel="noopener">Google</a>
-      <a class="btn sm alt" id="lnk-b" target="_blank" rel="noopener">Bing</a>
-      <a class="btn sm alt" id="lnk-d" target="_blank" rel="noopener">DuckDuckGo</a>
-      <a class="btn sm alt" id="lnk-gi" target="_blank" rel="noopener">Google Imágenes</a>
-    </p>
-    <div class="log" id="log-web">listo.</div>
   </div>
-  <div class="card">
-    <h2>Resultados</h2>
-    <div id="out-web"><p class="muted">Ninguna búsqueda todavía.</p></div>
-  </div>
-</section>
 
-<section id="s-dominio">
-  <div class="card">
-    <h2>RDAP + DNS (solo mis dominios)</h2>
-    <div class="row">
-      <input type="text" id="q-dom" placeholder="Elige o escribe uno de tus dominios">
-      <button class="btn" id="go-dom">Consultar dominio</button>
-      <button class="btn alt" id="clr-dom">Limpiar</button>
-    </div>
-    <p class="muted" style="margin:9px 0 0">Solo se consultan dominios incluidos en <code>MIS_DOMINIOS</code>.</p>
-    <div class="log" id="log-dom">listo.</div>
-  </div>
-  <div class="card">
-    <h2>Ficha del dominio</h2>
-    <div id="out-dom"><p class="muted">Ninguna consulta todavía.</p></div>
-  </div>
-  <div class="card">
-    <h2>Registros DNS públicos</h2>
-    <div id="out-dns"><p class="muted">Ningún registro cargado.</p></div>
-  </div>
-  <div class="card">
-    <h2>Botones rápidos del dominio</h2>
-    <div class="row" id="dom-quick"></div>
-  </div>
-</section>
+  <div class="nav-lbl">Operaciones</div>
+  <nav>
+    <button class="on" data-t="seguranca"><span class="ico">🛡️</span>Auditoría y Reparación</button>
+    <button data-t="dominio"><span class="ico">🌐</span>RDAP y DNS</button>
+    <button data-t="arsenal"><span class="ico">⚡</span>Arsenal y Dorks</button>
+    <button data-t="buscar"><span class="ico">🔎</span>Búsqueda Web</button>
+    <button data-t="cameras"><span class="ico">🗺️</span>Mapa y Webcams</button>
+    <button data-t="br"><span class="ico">🇧🇷</span>Datos BR (CNPJ/CEP)</button>
+    <button data-t="legal"><span class="ico">⚖️</span>Normas y LGPD</button>
+  </nav>
 
-<section id="s-seguranca">
-  <div class="card">
-    <h2>Auditoría y reparación (solo mis dominios)</h2>
-    <div class="row">
-      <input type="text" id="q-aud" placeholder="Elige o escribe uno de tus dominios">
-      <button class="btn" id="go-aud">Analizar seguridad</button>
-      <button class="btn alt" id="go-head">Revisar cabeceras</button>
-      <button class="btn alt" id="go-paths">Buscar rutas expuestas</button>
-      <button class="btn alt" id="go-ports">Escanear puertos</button>
-      <button class="btn alt" id="clr-aud">Limpiar</button>
-    </div>
-    <p class="muted" style="margin:9px 0 0">Verifica HTTPS, redirección, contenido mixto, SRI, cabeceras de protección, SPF, DMARC, DNSSEC, CAA, security.txt, robots.txt, rutas sensibles y puertos — bloqueado fuera de <code>MIS_DOMINIOS</code>.</p>
-    <div class="log" id="log-aud">listo.</div>
+  <div class="allow-box">
+    <b><span class="dot-live"></span> Mis dominios</b>
+    <div id="dom-list"></div>
   </div>
-  <div class="card" id="card-score" style="display:none">
-    <h2>Nota de seguridad</h2>
-    <div class="score">
-      <div class="ring" id="ring"><i id="ring-n">--</i></div>
-      <div>
-        <div id="grade" style="font-size:13px;font-weight:800;color:#8fd7ff"></div>
-        <p class="muted" id="grade-txt" style="margin:6px 0 0"></p>
+</aside>
+
+<div class="main-wrap">
+  <div class="topbar">
+    <div class="topbar-title">
+      <h2 id="top-title">Auditoría de Seguridad y Reparación</h2>
+      <p id="top-sub">Escaneo en paralelo con gráficos en vivo y generador de parches listos para aplicar.</p>
+    </div>
+    <div class="topbar-right">
+      <span class="status-pill"><span class="dot-live"></span><span id="sys-status">En espera</span></span>
+      <span class="status-pill" id="active-dom-pill">Dominio: nexvoltk.com.br</span>
+    </div>
+  </div>
+
+  <main>
+
+  <!-- ==================== AUDITORÍA Y REPARACIÓN ==================== -->
+  <section id="s-seguranca" class="on">
+    <div class="grid g-4" style="margin-bottom:14px">
+      <div class="card kpi" style="--kc:rgba(0,229,168,.22)">
+        <div class="lbl">Puntuación actual</div>
+        <div class="val" id="kpi-score">--</div>
+        <div class="sub" id="kpi-grade">Sin escaneo aún</div>
+      </div>
+      <div class="card kpi" style="--kc:rgba(255,71,105,.22)">
+        <div class="lbl">Críticos / Altos</div>
+        <div class="val" id="kpi-crit">0</div>
+        <div class="sub">Prioridad inmediata</div>
+      </div>
+      <div class="card kpi" style="--kc:rgba(139,92,246,.22)">
+        <div class="lbl">Reparables / Hechos</div>
+        <div class="val" id="kpi-fix">0 / 0</div>
+        <div class="sub">Parches generados</div>
+      </div>
+      <div class="card kpi" style="--kc:rgba(0,184,255,.22)">
+        <div class="lbl">Tiempo de respuesta</div>
+        <div class="val" id="kpi-time">0.0s</div>
+        <div class="sub">Escaneo en paralelo</div>
       </div>
     </div>
-    <div class="row" style="margin-top:12px">
-      <button class="btn" id="cp-tudo">Copiar informe completo</button>
-      <button class="btn warn" id="cp-dono">Copiar resumen de cambios</button>
-      <button class="btn alt" id="baixar">Descargar informe .txt</button>
-    </div>
-  </div>
-  <div class="card" id="card-find" style="display:none">
-    <h2>Hallazgos y correcciones</h2>
-    <p class="muted" style="margin:0 0 10px">Cada hallazgo trae el botón de copiar el problema y el de copiar la corrección lista para aplicar en tu servidor.</p>
-    <div id="out-aud"></div>
-  </div>
-  <div class="card">
-    <h2>Paneles externos de verificación</h2>
-    <div class="row" id="links-ext"></div>
-  </div>
-</section>
 
-<section id="s-arsenal">
-  <div class="card">
-    <h2>Arsenal de ciberseguridad (solo mis dominios)</h2>
-    <div class="row">
-      <input type="text" id="q-ars" placeholder="Elige o escribe uno de tus dominios">
-      <button class="btn alt" id="clr-ars">Limpiar</button>
-    </div>
-    <p class="muted" style="margin:9px 0 0">Los enlaces externos y dorks se generan únicamente para dominios de tu lista blanca.</p>
-    <div class="log" id="log-ars">listo.</div>
-  </div>
-  <div class="card"><div id="out-ars"></div></div>
-  <div class="card">
-    <h2>Dorks de indexación y salud</h2>
-    <p class="muted" style="margin:0 0 10px">Consultas seguras en Google para revisar qué tienes indexado públicamente en tu dominio.</p>
-    <div class="row" id="out-dorks"></div>
-    <div class="row" style="margin-top:10px">
-      <button class="btn" id="cp-dorks">Copiar todos los dorks</button>
-      <button class="btn alt" id="cp-arsenal">Copiar arsenal de enlaces</button>
-    </div>
-  </div>
-</section>
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hd">
+        <h3>Panel de Control del Escáner</h3>
+        <span class="muted">Solo ejecuta sobre tu lista blanca <code>MIS_DOMINIOS</code></span>
+      </div>
+      <div class="row">
+        <input type="text" id="q-aud" value="nexvoltk.com.br" placeholder="Selecciona o escribe tu dominio...">
+        <button class="btn" id="go-aud">▶ Análisis completo</button>
+        <button class="btn alt" id="go-head">📋 Cabeceras</button>
+        <button class="btn alt" id="go-paths">📂 Rutas</button>
+        <button class="btn alt" id="go-ports">🔌 Puertos</button>
+        <button class="btn fix" id="btn-fix-all" disabled>🛠️ Reparar todo</button>
+        <button class="btn alt" id="clr-aud">Limpiar</button>
+      </div>
 
-<section id="s-cameras">
-  <div class="card">
-    <h2>Mapa público y webcams con atribución</h2>
-    <div class="row">
-      <input type="text" id="q-cam" placeholder="Dirección, barrio, ciudad o CEP — ej: Macapá, AP">
-      <button class="btn" id="go-cam">Localizar punto</button>
-      <button class="btn alt" id="clr-cam">Limpiar</button>
+      <div class="prog-wrap" id="prog-wrap">
+        <div class="prog-top">
+          <div class="prog-stage"><span class="spinner" id="prog-spin"></span><span id="prog-text">Preparando sensores...</span></div>
+          <div class="prog-pct" id="prog-pct">0%</div>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" id="prog-bar"></div></div>
+        <div class="steps-grid" id="prog-steps"></div>
+      </div>
     </div>
-    <p class="muted" style="margin:9px 0 0">Mapa de OpenStreetMap, cámaras de vigilancia mapeadas públicamente en OSM (5 km) y enlaces a webcams públicas con licencia/atribución (Windy, Skyline, EarthCam, Ventusky).</p>
-    <div class="log" id="log-cam">listo.</div>
-  </div>
-  <div class="card">
-    <h2>Mapa del punto</h2>
-    <div id="out-mapa"><p class="muted">Ningún punto localizado.</p></div>
-  </div>
-  <div class="card">
-    <h2>Cámaras mapeadas en OpenStreetMap</h2>
-    <div id="out-cam"><p class="muted">Ninguna cámara listada.</p></div>
-  </div>
-  <div class="card">
-    <h2>Webcams públicas en vivo</h2>
-    <div id="out-live"><p class="muted">Localiza una dirección para generar los accesos.</p></div>
-  </div>
-</section>
 
-<section id="s-br">
-  <div class="card">
-    <h2>Consulta de CNPJ (BrasilAPI)</h2>
-    <div class="row">
-      <input type="text" id="q-cnpj" placeholder="14 dígitos del CNPJ">
-      <button class="btn" id="go-cnpj">Consultar CNPJ</button>
-    </div>
-    <div class="log" id="log-cnpj">listo.</div>
-  </div>
-  <div class="card"><div id="out-cnpj"><p class="muted">Ninguna consulta.</p></div></div>
-  <div class="card">
-    <h2>Consulta de CEP</h2>
-    <div class="row">
-      <input type="text" id="q-cep" placeholder="8 dígitos del CEP">
-      <button class="btn" id="go-cep">Consultar CEP</button>
-    </div>
-    <div class="log" id="log-cep">listo.</div>
-  </div>
-  <div class="card"><div id="out-cep"><p class="muted">Ninguna consulta.</p></div></div>
-</section>
+    <!-- GRÁFICOS EN TIEMPO REAL -->
+    <div class="grid g-2-1" style="margin-bottom:14px">
+      <div class="card">
+        <div class="card-hd">
+          <h3>Telemetría de Seguridad (En Vivo)</h3>
+          <span class="muted" id="chart-sub">Métricas actualizadas al momento</span>
+        </div>
+        <div class="grid g-2" style="align-items:center">
+          <div class="chart-box"><canvas id="cv-radar" width="320" height="250"></canvas></div>
+          <div class="bars" id="sev-bars">
+            <div class="brow"><div class="bl"><span style="color:var(--crit)">Críticos</span><span id="b-crit-n">0</span></div><div class="bt"><div class="bf" id="b-crit" style="width:0%;background:var(--crit)"></div></div></div>
+            <div class="brow"><div class="bl"><span style="color:var(--high)">Altos</span><span id="b-high-n">0</span></div><div class="bt"><div class="bf" id="b-high" style="width:0%;background:var(--high)"></div></div></div>
+            <div class="brow"><div class="bl"><span style="color:var(--med)">Medios</span><span id="b-med-n">0</span></div><div class="bt"><div class="bf" id="b-med" style="width:0%;background:var(--med)"></div></div></div>
+            <div class="brow"><div class="bl"><span style="color:var(--low)">Bajos</span><span id="b-low-n">0</span></div><div class="bt"><div class="bf" id="b-low" style="width:0%;background:var(--low)"></div></div></div>
+            <div class="brow"><div class="bl"><span style="color:var(--ok)">Protegidos (OK)</span><span id="b-ok-n">0</span></div><div class="bt"><div class="bf" id="b-ok" style="width:0%;background:var(--ok)"></div></div></div>
+          </div>
+        </div>
+      </div>
 
-<section id="s-legal">
-  <div class="card">
-    <h2>Uso responsable y transparencia (Brasil)</h2>
-    <ul class="lgpd">
-      <li><b>Lista blanca obligatoria:</b> la auditoría, cabeceras, rutas expuestas, escaneo de puertos, RDAP/DNS y arsenal solo corren sobre los dominios que tú declares en <code>MIS_DOMINIOS</code>.</li>
-      <li><b>Marco Civil (Ley 12.965/2014) y Código Penal (art. 154-A):</b> no uses este panel contra sitios ajenos ni sin autorización expresa del titular.</li>
-      <li><b>LGPD (Ley 13.709/2018):</b> las consultas de CNPJ incluyen datos de socios (QSA) provenientes de bases públicas; úsalas únicamente con base legal y finalidad legítima.</li>
-      <li><b>Intermediarios externos:</b> para evitar bloqueos CORS del navegador, algunas lecturas pasan por proxies públicos (<code>allorigins.win</code>, <code>codetabs.com</code>, <code>corsproxy.io</code>, <code>r.jina.ai</code>) y APIs externas (Google DNS, HackerTarget, BrasilAPI, OpenStreetMap). No envíes contraseñas ni tokens privados por este panel.</li>
-      <li><b>Datos locales:</b> no hay backend propio ni base de datos. El botón de abajo limpia únicamente el registro local guardado por este panel.</li>
-    </ul>
-    <div class="row" style="margin-top:12px">
-      <button class="btn warn" id="apagar">Borrar datos locales del panel</button>
-      <button class="btn alt" id="cp-legal">Copiar este aviso</button>
+      <div class="card" style="display:flex;flex-direction:column;justify-content:space-between">
+        <div class="card-hd"><h3>Índice Global</h3><span class="sev s-ok" id="score-badge">LISTO</span></div>
+        <div class="chart-box"><canvas id="cv-gauge" width="240" height="190"></canvas></div>
+        <div class="row" style="justify-content:center;margin-top:8px">
+          <button class="btn sm alt" id="cp-tudo" disabled>Copiar informe</button>
+          <button class="btn sm alt" id="cp-dono" disabled>Resumen cambios</button>
+          <button class="btn sm" id="baixar" disabled>Descargar .txt</button>
+        </div>
+      </div>
     </div>
-    <div class="log" id="log-legal">listo.</div>
-  </div>
-</section>
 
-</main>
-<div class="foot">DIOS — panel de auditoría restringido a dominios propios. Algunos módulos dependen de servicios públicos gratuitos y pueden oscilar; usa los enlaces directos de reserva.</div>
+    <div class="grid g-2-1" style="margin-bottom:14px">
+      <div class="card">
+        <div class="card-hd"><h3>Actividad en tiempo real (latencia por sonda)</h3></div>
+        <div class="chart-box"><canvas id="cv-live" width="600" height="160"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><h3>Consola de eventos</h3><button class="btn sm alt" id="clr-log">Limpiar</button></div>
+        <div class="log" id="log-aud">Esperando orden de escaneo...</div>
+      </div>
+    </div>
+
+    <!-- HALLAZGOS -->
+    <div class="card" id="card-find">
+      <div class="card-hd">
+        <h3>Hallazgos y Reparaciones</h3>
+        <div class="row" id="filter-row">
+          <button class="btn sm alt on-f" data-f="all">Todos</button>
+          <button class="btn sm alt" data-f="issues">Solo fallas</button>
+          <button class="btn sm alt" data-f="ok">Solo OK</button>
+        </div>
+      </div>
+      <div id="out-aud">
+        <p class="muted">Pulsa <b>▶ Análisis completo</b> para iniciar la revisión en paralelo. Cada falla detectada incluirá un botón <b>🛠️ Reparar</b> que genera el parche exacto para tu servidor.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="card-hd"><h3>Verificadores externos</h3></div>
+      <div class="row" id="links-ext"></div>
+    </div>
+  </section>
+
+  <!-- ==================== DOMINIO ==================== -->
+  <section id="s-dominio">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hd"><h3>RDAP + Registros DNS Públicos</h3></div>
+      <div class="row">
+        <input type="text" id="q-dom" value="nexvoltk.com.br" placeholder="Elige uno de tus dominios">
+        <button class="btn" id="go-dom">Consultar dominio</button>
+        <button class="btn alt" id="clr-dom">Limpiar</button>
+      </div>
+      <div class="log" id="log-dom" style="margin-top:10px">listo.</div>
+    </div>
+    <div class="grid g-2">
+      <div class="card"><div class="card-hd"><h3>Ficha RDAP</h3></div><div id="out-dom"><p class="muted">Ninguna consulta todavía.</p></div></div>
+      <div class="card"><div class="card-hd"><h3>Registros DNS</h3></div><div id="out-dns"><p class="muted">Ningún registro cargado.</p></div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><div class="card-hd"><h3>Accesos rápidos</h3></div><div class="row" id="dom-quick"></div></div>
+  </section>
+
+  <!-- ==================== ARSENAL ==================== -->
+  <section id="s-arsenal">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hd"><h3>Arsenal de Ciberseguridad y Dorks</h3></div>
+      <div class="row">
+        <input type="text" id="q-ars" value="nexvoltk.com.br" placeholder="Elige uno de tus dominios">
+        <button class="btn" id="cp-dorks">Copiar dorks</button>
+        <button class="btn alt" id="cp-arsenal">Copiar enlaces</button>
+        <button class="btn alt" id="clr-ars">Limpiar</button>
+      </div>
+      <div class="log" id="log-ars" style="margin-top:10px">listo.</div>
+    </div>
+    <div class="card" style="margin-bottom:14px"><div id="out-ars"></div></div>
+    <div class="card"><div class="card-hd"><h3>Dorks seguros en Google</h3></div><div class="row" id="out-dorks"></div></div>
+  </section>
+
+  <!-- ==================== BUSCAR ==================== -->
+  <section id="s-buscar">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hd"><h3>Búsqueda Web General</h3></div>
+      <div class="row">
+        <input type="text" id="q-web" placeholder="Escribe cualquier tema, noticia o consulta técnica...">
+        <button class="btn" id="go-web">Buscar ahora</button>
+        <button class="btn alt" id="clr-web">Limpiar</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <a class="btn sm alt" id="lnk-g" target="_blank" rel="noopener">Google</a>
+        <a class="btn sm alt" id="lnk-b" target="_blank" rel="noopener">Bing</a>
+        <a class="btn sm alt" id="lnk-d" target="_blank" rel="noopener">DuckDuckGo</a>
+        <a class="btn sm alt" id="lnk-gi" target="_blank" rel="noopener">Google Imágenes</a>
+      </div>
+      <div class="log" id="log-web" style="margin-top:10px">listo.</div>
+    </div>
+    <div class="card"><div class="card-hd"><h3>Resultados</h3></div><div id="out-web"><p class="muted">Ninguna búsqueda todavía.</p></div></div>
+  </section>
+
+  <!-- ==================== MAPA Y WEBCAMS ==================== -->
+  <section id="s-cameras">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-hd"><h3>Mapa Público y Webcams</h3></div>
+      <div class="row">
+        <input type="text" id="q-cam" placeholder="Dirección, barrio, ciudad o CEP — ej: Macapá, AP">
+        <button class="btn" id="go-cam">Localizar punto</button>
+        <button class="btn alt" id="clr-cam">Limpiar</button>
+      </div>
+      <div class="log" id="log-cam" style="margin-top:10px">listo.</div>
+    </div>
+    <div class="grid g-2">
+      <div class="card"><div class="card-hd"><h3>Mapa OpenStreetMap</h3></div><div id="out-mapa"><p class="muted">Ningún punto localizado.</p></div></div>
+      <div class="card"><div class="card-hd"><h3>Webcams públicas en vivo</h3></div><div id="out-live"><p class="muted">Localiza una dirección.</p></div></div>
+    </div>
+    <div class="card" style="margin-top:14px"><div class="card-hd"><h3>Cámaras mapeadas (OSM 5 km)</h3></div><div id="out-cam"><p class="muted">Ninguna cámara listada.</p></div></div>
+  </section>
+
+  <!-- ==================== DATOS BR ==================== -->
+  <section id="s-br">
+    <div class="grid g-2">
+      <div class="card">
+        <div class="card-hd"><h3>Consulta CNPJ (BrasilAPI)</h3></div>
+        <div class="row">
+          <input type="text" id="q-cnpj" placeholder="14 dígitos del CNPJ">
+          <button class="btn" id="go-cnpj">Consultar</button>
+        </div>
+        <div class="log" id="log-cnpj" style="margin:10px 0">listo.</div>
+        <div id="out-cnpj"><p class="muted">Ninguna consulta.</p></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><h3>Consulta CEP (BrasilAPI)</h3></div>
+        <div class="row">
+          <input type="text" id="q-cep" placeholder="8 dígitos del CEP">
+          <button class="btn" id="go-cep">Consultar</button>
+        </div>
+        <div class="log" id="log-cep" style="margin:10px 0">listo.</div>
+        <div id="out-cep"><p class="muted">Ninguna consulta.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== LEGAL ==================== -->
+  <section id="s-legal">
+    <div class="card">
+      <div class="card-hd"><h3>Uso responsable y transparencia (Brasil)</h3></div>
+      <ul class="lgpd">
+        <li><b>Lista blanca obligatoria:</b> la auditoría, cabeceras, rutas expuestas, escaneo de puertos, RDAP/DNS y arsenal solo corren sobre los dominios declarados en <code>MIS_DOMINIOS</code>.</li>
+        <li><b>Sobre el botón de Reparar:</b> un archivo HTML local no tiene permisos de administrador sobre tu servidor ni sobre tu proveedor DNS. El botón <b>Reparar</b> genera al instante el parche exacto listo para pegar o descargar (`.htaccess`, Nginx, `vercel.json`, registros DNS, `security.txt`, `robots.txt`).</li>
+        <li><b>Marco Civil (Ley 12.965/2014) y LGPD (Ley 13.709/2018):</b> usa este panel únicamente sobre activos propios y consultas públicas con base legal.</li>
+        <li><b>Privacidad:</b> no envíes contraseñas ni tokens privados por proxies públicos.</li>
+      </ul>
+      <div class="row" style="margin-top:14px">
+        <button class="btn warn" id="apagar">Borrar datos locales</button>
+        <button class="btn alt" id="cp-legal">Copiar aviso</button>
+      </div>
+      <div class="log" id="log-legal" style="margin-top:10px">listo.</div>
+    </div>
+  </section>
+
+  </main>
+</div>
+
+<!-- MODAL DE REPARACIÓN -->
+<div class="modal-bg" id="fix-modal">
+  <div class="modal">
+    <div class="modal-hd">
+      <h3 id="modal-title">🛠️ Centro de Reparación</h3>
+      <button class="btn sm alt" id="modal-close">Cerrar ✕</button>
+    </div>
+    <div class="modal-bd" id="modal-body"></div>
+    <div class="modal-ft">
+      <button class="btn alt" id="modal-dl">Descargar parche</button>
+      <button class="btn" id="modal-copy">Copiar código</button>
+      <button class="btn fix" id="modal-mark">✓ Marcar como reparado</button>
+    </div>
+  </div>
+</div>
+
 </div>
 
 <script>
@@ -276,100 +579,43 @@
   const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   function normDomain(s){
-    s = (s || '').trim().toLowerCase();
+    s = (s||'').trim().toLowerCase();
     if(!s) return '';
     try{
       if(!/^https?:\/\//i.test(s)) s = 'https://' + s;
-      return new URL(s).hostname.replace(/^www\./i, '');
+      return new URL(s).hostname.replace(/^www\./i,'');
     }catch(e){
-      return s.replace(/^https?:\/\//i, '').split('/')[0].replace(/^www\./i, '');
+      return s.replace(/^https?:\/\//i,'').split('/')[0].replace(/^www\./i,'');
     }
   }
-
   const ALLOW_SET = MIS_DOMINIOS.map(normDomain).filter(Boolean);
+  const isAllowed = h => {
+    const d = normDomain(h);
+    return d && ALLOW_SET.some(a => d === a || d.endsWith('.' + a));
+  };
 
-  function isAllowed(host){
-    const h = normDomain(host);
-    if(!h) return false;
-    return ALLOW_SET.some(d => h === d || h.endsWith('.' + d));
-  }
+  function setStatus(txt){ $('#sys-status').textContent = txt; }
 
-  function requireAllowed(host, logId, outId){
-    const h = normDomain(host);
-    if(!h){
-      if(logId) setLog(logId, 'escribe un dominio de tu lista.');
-      return '';
-    }
-    if(!isAllowed(h)){
-      const msg = 'Bloqueado: "' + h + '" no está en MIS_DOMINIOS. Agrega tu dominio en el código para habilitar esta herramienta.';
-      if(logId) setLog(logId, msg);
-      if(outId) $(outId).innerHTML = '<div class="find crit"><div class="fh"><span class="sev s-crit">bloqueado</span><span class="ft">Dominio fuera de tu lista blanca</span></div><p>' + esc(msg) + '</p></div>';
-      return '';
-    }
-    return h;
-  }
-
-  function renderAllowBanner(){
-    const b = $('#allow-banner');
-    b.innerHTML = '<b>Dominios autorizados (' + ALLOW_SET.length + '):</b> '
-      + (ALLOW_SET.length ? ALLOW_SET.map(d => '<button class="btn sm alt" style="margin:2px 4px" data-pick="' + esc(d) + '">' + esc(d) + '</button>').join('') : 'Ninguno configurado.');
-    b.querySelectorAll('[data-pick]').forEach(btn => btn.onclick = () => {
-      const d = btn.dataset.pick;
-      ['#q-dom', '#q-aud', '#q-ars'].forEach(id => { const el = $(id); if(el) el.value = d; });
-      domQuick(); extLinks(); renderArsenal(); renderDorks();
-    });
-  }
-  renderAllowBanner();
-
-  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
-    document.querySelectorAll('main section').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    $('#s-' + b.dataset.t).classList.add('on');
-  });
-
-  const PROXIES = [
-    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-    u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
-    u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
-    u => 'https://r.jina.ai/' + u
-  ];
-
-  async function viaProxy(url, ms){
-    ms = ms || 16000;
-    let err;
-    for (const p of PROXIES){
-      try{
-        const ac = new AbortController();
-        const t = setTimeout(() => ac.abort(), ms);
-        const r = await fetch(p(url), {signal: ac.signal});
-        clearTimeout(t);
-        if(!r.ok){ err = new Error('HTTP ' + r.status); continue; }
-        const txt = await r.text();
-        if(txt && txt.length > 40) return txt;
-        err = new Error('respuesta vacía');
-      }catch(e){ err = e; }
-    }
-    throw err || new Error('red no disponible');
-  }
-
-  async function alloriginsJSON(url){
-    const r = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(url));
-    if(!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
-  }
-
-  function setLog(id, msg){
+  function setLog(id, msg, type){
     const el = $('#' + id);
     if(!el) return;
-    el.innerHTML = '<div class="logline">' + esc(msg) + '</div>' + el.innerHTML;
+    const t = new Date().toLocaleTimeString('es-BR',{hour12:false});
+    const div = document.createElement('div');
+    div.className = 'logline ' + (type||'');
+    div.innerHTML = '<span class="ts">[' + t + ']</span>' + esc(msg);
+    el.prepend(div);
   }
 
   function copy(text, btn){
-    const done = () => { if(btn){ const o = btn.textContent; btn.textContent = '¡Copiado!'; setTimeout(() => btn.textContent = o, 1400); } };
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(() => fallback(text, done));
-    } else fallback(text, done);
+    const done = () => {
+      if(btn){
+        const o = btn.textContent;
+        btn.textContent = '✓ ¡Copiado!';
+        setTimeout(() => btn.textContent = o, 1400);
+      }
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(() => fallback(text, done));
+    else fallback(text, done);
   }
   function fallback(text, done){
     const ta = document.createElement('textarea');
@@ -378,701 +624,756 @@
     document.body.removeChild(ta);
   }
 
-  /* ---------- BUSCAR ---------- */
-  function links(q){
-    const e = encodeURIComponent(q);
-    $('#lnk-g').href = 'https://www.google.com/search?q=' + e;
-    $('#lnk-b').href = 'https://www.bing.com/search?q=' + e;
-    $('#lnk-d').href = 'https://duckduckgo.com/?q=' + e;
-    $('#lnk-gi').href = 'https://www.google.com/search?tbm=isch&q=' + e;
+  function downloadText(name, content){
+    const b = new Blob([content], {type:'text/plain;charset=utf-8'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = name;
+    a.click();
   }
 
-  function decodeDDG(h){
+  /* SIDEBAR DOMINIOS */
+  function renderDomList(){
+    const box = $('#dom-list');
+    const cur = normDomain($('#q-aud').value);
+    box.innerHTML = ALLOW_SET.map(d =>
+      '<button class="chip-dom' + (d===cur?' sel':'') + '" data-pick="' + esc(d) + '">● ' + esc(d) + '</button>'
+    ).join('');
+    box.querySelectorAll('[data-pick]').forEach(btn => btn.onclick = () => {
+      const d = btn.dataset.pick;
+      ['#q-aud','#q-dom','#q-ars'].forEach(id => { if($(id)) $(id).value = d; });
+      $('#active-dom-pill').textContent = 'Dominio: ' + d;
+      renderDomList(); domQuick(); extLinks(); renderArsenal(); renderDorks();
+    });
+  }
+  renderDomList();
+
+  /* NAVEGACIÓN */
+  const TITLES = {
+    seguranca:['Auditoría de Seguridad y Reparación','Escaneo en paralelo con gráficos en vivo y generador de parches listos para aplicar.'],
+    dominio:['RDAP y Registros DNS','Información oficial de titularidad y registros públicos de tus dominios.'],
+    arsenal:['Arsenal de Ciberseguridad y Dorks','Accesos directos seguros y consultas de indexación para tus dominios.'],
+    buscar:['Búsqueda Web General','Consulta rápida en motores públicos con enlaces directos.'],
+    cameras:['Mapa Público y Webcams','Localización en OpenStreetMap y webcams públicas con atribución.'],
+    br:['Datos Oficiales BR (CNPJ / CEP)','Consultas a BrasilAPI en tiempo real.'],
+    legal:['Normas, Transparencia y LGPD','Alcance de la lista blanca y límites técnicos del panel.']
+  };
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('main section').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    const t = b.dataset.t;
+    $('#s-' + t).classList.add('on');
+    if(TITLES[t]){ $('#top-title').textContent = TITLES[t][0]; $('#top-sub').textContent = TITLES[t][1]; }
+  });
+
+  function requireAllowed(host, logId, outId){
+    const h = normDomain(host);
+    if(!h){ if(logId) setLog(logId,'Escribe un dominio de tu lista.','warn'); return ''; }
+    if(!isAllowed(h)){
+      const msg = 'Bloqueado: "' + h + '" no está en MIS_DOMINIOS.';
+      if(logId) setLog(logId, msg, 'err');
+      if(outId) $(outId).innerHTML = '<div class="find crit"><div class="fh"><span class="sev s-crit">bloqueado</span><span class="ft">Dominio fuera de la lista blanca</span></div><p>' + esc(msg) + '</p></div>';
+      return '';
+    }
+    $('#active-dom-pill').textContent = 'Dominio: ' + h;
+    renderDomList();
+    return h;
+  }
+
+  /* PROXIES EN PARALELO (MUCHO MÁS RÁPIDO) */
+  const PROXIES = [
+    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+    u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
+    u => 'https://r.jina.ai/' + u
+  ];
+
+  async function viaProxyFast(url, ms=8500){
+    const controllers = PROXIES.map(() => new AbortController());
+    const timer = setTimeout(() => controllers.forEach(c => c.abort()), ms);
     try{
-      const u = new URL(h, 'https://duckduckgo.com');
-      const real = u.searchParams.get('uddg');
-      return real ? decodeURIComponent(real) : h;
-    }catch(e){ return h; }
+      const reqs = PROXIES.map((p,i) =>
+        fetch(p(url), {signal: controllers[i].signal}).then(async r => {
+          if(!r.ok) throw new Error('HTTP ' + r.status);
+          const txt = await r.text();
+          if(!txt || txt.length < 30) throw new Error('vacío');
+          controllers.forEach((c,j) => { if(j!==i) c.abort(); });
+          return txt;
+        })
+      );
+      return await Promise.any(reqs);
+    }catch(e){
+      throw new Error('Sin respuesta en ' + (ms/1000).toFixed(1) + 's');
+    }finally{
+      clearTimeout(timer);
+    }
   }
 
-  function renderResults(container, items){
-    if(!items.length){
-      container.innerHTML = '<p class="muted">El motor no devolvió nada. Usa los botones de motor de arriba.</p>';
+  async function alloriginsJSON(url, ms=8500){
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), ms);
+    try{
+      const r = await fetch('https://api.allorigins.win/get?url=' + encodeURIComponent(url), {signal: ac.signal});
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    }finally{ clearTimeout(t); }
+  }
+
+  async function dnsQ(name, type){
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 7000);
+    try{
+      const r = await fetch('https://dns.google/resolve?name=' + encodeURIComponent(name) + '&type=' + type, {headers:{Accept:'application/dns-json'}, signal:ac.signal});
+      if(!r.ok) throw new Error('DNS ' + r.status);
+      return await r.json();
+    }finally{ clearTimeout(t); }
+  }
+
+  /* ---------- GRÁFICOS CANVAS ---------- */
+  const liveSeries = [];
+  function pushLive(val, label){
+    liveSeries.push({v:val, l:label});
+    if(liveSeries.length > 20) liveSeries.shift();
+    drawLive();
+  }
+
+  function drawLive(){
+    const c = $('#cv-live'); if(!c) return;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    ctx.clearRect(0,0,W,H);
+    // grid
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<=4;i++){
+      const y = 18 + (H-36)*(i/4);
+      ctx.beginPath(); ctx.moveTo(36,y); ctx.lineTo(W-12,y); ctx.stroke();
+    }
+    if(!liveSeries.length){
+      ctx.fillStyle = '#5c7490'; ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('Esperando telemetría de escaneo...', W/2, H/2);
       return;
     }
-    container.innerHTML = items.map(it => {
-      let host = '';
-      try{ host = new URL(it.url).hostname; }catch(e){ host = it.url; }
-      const mine = isAllowed(host);
-      return '<div class="res"><a class="t" href="' + esc(it.url) + '" target="_blank" rel="noopener">' + esc(it.title) + '</a>'
-        + '<div class="u">' + esc(host) + '</div>'
-        + '<div class="s">' + esc(it.snippet) + '</div>'
-        + '<div class="row">'
-        + (mine ? '<button class="btn sm alt" data-dom="' + esc(host) + '">Ver RDAP</button><button class="btn sm alt" data-aud="' + esc(host) + '">Analizar seguridad</button>' : '')
-        + '<button class="btn sm alt" data-cp="' + esc(it.url) + '">Copiar enlace</button>'
-        + '</div></div>';
-    }).join('');
-    container.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => { $('#q-dom').value = b.dataset.dom; document.querySelector('nav button[data-t="dominio"]').click(); $('#go-dom').click(); });
-    container.querySelectorAll('[data-aud]').forEach(b => b.onclick = () => { $('#q-aud').value = b.dataset.aud; document.querySelector('nav button[data-t="seguranca"]').click(); $('#go-aud').click(); });
-    container.querySelectorAll('[data-cp]').forEach(b => b.onclick = () => copy(b.dataset.cp, b));
+    const maxV = Math.max(1000, ...liveSeries.map(x => x.v));
+    const stepX = (W-56) / Math.max(1, liveSeries.length-1);
+    // area
+    ctx.beginPath();
+    liveSeries.forEach((p,i) => {
+      const x = 40 + i*stepX;
+      const y = H-22 - (p.v/maxV)*(H-42);
+      if(i===0) ctx.moveTo(x, H-22);
+      ctx.lineTo(x, y);
+    });
+    ctx.lineTo(40 + (liveSeries.length-1)*stepX, H-22);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0,'rgba(0,229,168,.38)');
+    grad.addColorStop(1,'rgba(0,184,255,.02)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+    // line
+    ctx.beginPath();
+    liveSeries.forEach((p,i) => {
+      const x = 40 + i*stepX;
+      const y = H-22 - (p.v/maxV)*(H-42);
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.strokeStyle = '#00e5a8'; ctx.lineWidth = 2.5; ctx.stroke();
+    // dots
+    liveSeries.forEach((p,i) => {
+      const x = 40 + i*stepX;
+      const y = H-22 - (p.v/maxV)*(H-42);
+      ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2);
+      ctx.fillStyle = '#00b8ff'; ctx.fill();
+    });
+    ctx.fillStyle = '#6f87a3'; ctx.font = '10px ui-monospace,monospace'; ctx.textAlign = 'left';
+    ctx.fillText(Math.round(maxV)+'ms', 2, 22);
+    ctx.fillText('0ms', 12, H-20);
   }
 
-  async function webSearch(q, outEl, logId){
-    const box = $(outEl);
-    box.innerHTML = '<p class="muted">Buscando...</p>';
-    setLog(logId, 'consultando DuckDuckGo');
-    let items = [];
-    try{
-      const html = await viaProxy('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=br-pt');
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      doc.querySelectorAll('.result').forEach(r => {
-        const a = r.querySelector('a.result__a');
-        if(!a) return;
-        items.push({title: a.textContent.trim(), url: decodeDDG(a.getAttribute('href') || ''), snippet: (r.querySelector('.result__snippet') || {}).textContent || ''});
-      });
-    }catch(e){ setLog(logId, 'DuckDuckGo falló: ' + e.message); }
-    if(!items.length){
-      try{
-        const html = await viaProxy('https://www.bing.com/search?q=' + encodeURIComponent(q) + '&setlang=es&cc=BR');
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        doc.querySelectorAll('li.b_algo').forEach(r => {
-          const a = r.querySelector('h2 a');
-          if(!a) return;
-          items.push({title: a.textContent.trim(), url: a.getAttribute('href'), snippet: (r.querySelector('.b_caption p') || {}).textContent || ''});
-        });
-      }catch(e){ setLog(logId, 'Bing falló: ' + e.message); }
+  function drawGauge(score){
+    const c = $('#cv-gauge'); if(!c) return;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height, cx = W/2, cy = H*0.64, r = 72;
+    ctx.clearRect(0,0,W,H);
+    const start = Math.PI*0.82, end = Math.PI*2.18, span = end-start;
+    ctx.lineWidth = 14; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx,cy,r,start,end); ctx.strokeStyle = '#152232'; ctx.stroke();
+    const pct = Math.max(0, Math.min(100, score))/100;
+    const col = score>=80 ? '#00e5a8' : score>=55 ? '#ffd147' : '#ff4769';
+    ctx.beginPath(); ctx.arc(cx,cy,r,start,start + span*pct); ctx.strokeStyle = col;
+    ctx.shadowColor = col; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fff'; ctx.font = '800 36px system-ui'; ctx.textAlign = 'center';
+    ctx.fillText(isNaN(score)?'--':score, cx, cy-2);
+    ctx.fillStyle = '#7e95b0'; ctx.font = '600 11px system-ui';
+    ctx.fillText(isNaN(score)?'SIN DATOS':score>=90?'EXCELENTE':score>=80?'BUENO':score>=55?'ATENCIÓN':'RIESGO ALTO', cx, cy+20);
+  }
+
+  function drawRadar(cats){
+    const c = $('#cv-radar'); if(!c) return;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height, cx = W/2, cy = H/2+4, R = 82;
+    ctx.clearRect(0,0,W,H);
+    const keys = Object.keys(cats);
+    const n = keys.length;
+    // rings
+    for(let l=1;l<=4;l++){
+      ctx.beginPath();
+      for(let i=0;i<=n;i++){
+        const a = -Math.PI/2 + (Math.PI*2/n)*i;
+        const rr = R*(l/4);
+        const x = cx + Math.cos(a)*rr, y = cy + Math.sin(a)*rr;
+        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1; ctx.stroke();
     }
-    setLog(logId, items.length + ' resultado(s)');
-    renderResults(box, items.slice(0, 20));
+    // axes & labels
+    ctx.font = '600 11px system-ui'; ctx.fillStyle = '#9bb5cf';
+    keys.forEach((k,i) => {
+      const a = -Math.PI/2 + (Math.PI*2/n)*i;
+      const x = cx + Math.cos(a)*R, y = cy + Math.sin(a)*R;
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y); ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.stroke();
+      const lx = cx + Math.cos(a)*(R+24), ly = cy + Math.sin(a)*(R+16);
+      ctx.textAlign = 'center'; ctx.fillText(k, lx, ly+4);
+    });
+    // data
+    ctx.beginPath();
+    keys.forEach((k,i) => {
+      const a = -Math.PI/2 + (Math.PI*2/n)*i;
+      const v = Math.max(0.08, Math.min(1, cats[k]/100));
+      const x = cx + Math.cos(a)*R*v, y = cy + Math.sin(a)*R*v;
+      if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(0,229,168,.24)'; ctx.fill();
+    ctx.strokeStyle = '#00e5a8'; ctx.lineWidth = 2.2; ctx.stroke();
   }
 
-  $('#go-web').onclick = () => {
-    const q = $('#q-web').value.trim();
-    if(!q) return;
-    links(q);
-    webSearch(q, '#out-web', 'log-web');
-  };
-  $('#q-web').addEventListener('keydown', e => { if(e.key === 'Enter') $('#go-web').click(); });
-  $('#clr-web').onclick = () => { $('#q-web').value = ''; $('#out-web').innerHTML = '<p class="muted">Ninguna búsqueda todavía.</p>'; $('#log-web').textContent = 'listo.'; };
-
-  /* ---------- DOMINIO ---------- */
-  async function dnsQ(name, type){
-    const r = await fetch('https://dns.google/resolve?name=' + encodeURIComponent(name) + '&type=' + type, {headers: {Accept: 'application/dns-json'}});
-    if(!r.ok) throw new Error('DNS ' + r.status);
-    return r.json();
-  }
-
-  function vcardVal(ent, key){
-    try{
-      const arr = ent.vcardArray[1];
-      const f = arr.find(x => x[0] === key);
-      if(!f) return '';
-      return Array.isArray(f[3]) ? f[3].filter(Boolean).join(' ') : String(f[3] || '');
-    }catch(e){ return ''; }
-  }
-
-  $('#go-dom').onclick = async () => {
-    const host = requireAllowed($('#q-dom').value, 'log-dom', '#out-dom');
-    if(!host){ $('#out-dns').innerHTML = '<p class="muted">Ningún registro cargado.</p>'; return; }
-    const out = $('#out-dom');
-    out.innerHTML = '<p class="muted">Consultando RDAP...</p>';
-    setLog('log-dom', 'RDAP ' + host);
-    try{
-      const txt = await viaProxy('https://rdap.org/domain/' + encodeURIComponent(host));
-      const d = JSON.parse(txt);
-      let linhas = [];
-      linhas.push('<div class="kv"><b>Dominio</b><span>' + esc(d.ldhName || host) + '</span>');
-      if(d.status) linhas.push('<b>Situación</b><span>' + esc(d.status.join(', ')) + '</span>');
-      (d.events || []).forEach(ev => linhas.push('<b>' + esc(ev.eventAction) + '</b><span>' + esc(ev.eventDate) + '</span>'));
-      linhas.push('<b>Nameservers</b><span>' + esc((d.nameservers || []).map(n => n.ldhName).join(', ') || '—') + '</span></div>');
-
-      (d.entities || []).forEach(ent => {
-        const roles = (ent.roles || []).join(' / ');
-        const nome = vcardVal(ent, 'fn') || vcardVal(ent, 'org') || ent.handle || '—';
-        const mail = vcardVal(ent, 'email');
-        const tel = vcardVal(ent, 'tel');
-        const end = vcardVal(ent, 'adr');
-        linhas.push('<div class="find low" style="margin-top:10px"><div class="fh"><span class="sev s-low">' + esc(roles || 'contacto') + '</span></div>'
-          + '<p style="color:#dbe7f0;font-size:12.5px"><b>' + esc(nome) + '</b></p>'
-          + (mail ? '<p>Correo: ' + esc(mail) + '</p>' : '')
-          + (tel ? '<p>Teléfono: ' + esc(tel) + '</p>' : '')
-          + (end ? '<p>Dirección: ' + esc(end) + '</p>' : '')
-          + '<button class="btn sm alt" data-c="' + esc(nome + ' | ' + roles + ' | ' + mail + ' | ' + tel + ' | ' + end) + '">Copiar contacto</button></div>');
-      });
-
-      out.innerHTML = '<div class="find ok"><div class="fh"><span class="sev s-ok">RDAP</span></div><p class="muted">Titular y contactos publicados por el registrador.</p>'
-        + (linhas.length ? linhas.join('') : '<p>Sin datos.</p>') + '</div>'
-        + '<h3>JSON en bruto</h3><pre>' + esc(txt.slice(0, 6000)) + '</pre>'
-        + '<div class="row"><button class="btn sm alt" id="cp-rdap">Copiar JSON</button>'
-        + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://rdap.org/domain/' + encodeURIComponent(host) + '">Abrir RDAP</a></div>';
-      out.querySelectorAll('[data-c]').forEach(b => b.onclick = () => copy(b.dataset.c, b));
-      const cp = $('#cp-rdap');
-      if(cp) cp.onclick = () => copy(txt, cp);
-      setLog('log-dom', 'datos recibidos');
-    }catch(e){
-      out.innerHTML = '<p class="muted">RDAP no disponible ahora (' + esc(e.message) + '). Abre directamente:</p><div class="row">'
-        + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://rdap.org/domain/' + encodeURIComponent(host) + '">RDAP</a>'
-        + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://registro.br/tecnologia/ferramentas/whois/?search=' + encodeURIComponent(host) + '">WHOIS .br</a>'
-        + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.whois.com/whois/' + encodeURIComponent(host) + '">WHOIS internacional</a></div>';
-      setLog('log-dom', 'falló: ' + e.message);
-    }
-
-    const dn = $('#out-dns');
-    dn.innerHTML = '<p class="muted">Leyendo DNS...</p>';
-    const tipos = ['A', 'AAAA', 'MX', 'NS', 'TXT', 'CAA'];
-    let blocos = [];
-    for(const t of tipos){
-      try{
-        const d = await dnsQ(host, t);
-        const ans = (d.Answer || []).map(a => a.data);
-        blocos.push('<b>' + t + '</b><span>' + esc(ans.join('\n') || '—') + '</span>');
-      }catch(e){ blocos.push('<b>' + t + '</b><span>fallo</span>'); }
-    }
-    dn.innerHTML = '<div class="kv">' + blocos.join('') + '</div>';
-  };
-  $('#clr-dom').onclick = () => { $('#q-dom').value = ''; $('#out-dom').innerHTML = '<p class="muted">Ninguna consulta todavía.</p>'; $('#out-dns').innerHTML = '<p class="muted">Ningún registro cargado.</p>'; domQuick(); };
-
-  function domQuick(){
-    const h = normDomain($('#q-dom').value);
-    if(!h || !isAllowed(h)){ $('#dom-quick').innerHTML = '<p class="muted">Selecciona o escribe un dominio de <code>MIS_DOMINIOS</code> arriba.</p>'; return; }
-    const e = encodeURIComponent(h);
-    const l = [
-      ['Certificados (crt.sh)', 'https://crt.sh/?q=' + e],
-      ['Wayback Machine', 'https://web.archive.org/web/*/' + e],
-      ['VirusTotal', 'https://www.virustotal.com/gui/domain/' + e],
-      ['URLScan', 'https://urlscan.io/domain/' + e],
-      ['IntoDNS', 'https://intodns.com/' + e],
-      ['Subdominios (crt.sh)', 'https://crt.sh/?q=%25.' + e]
-    ];
-    $('#dom-quick').innerHTML = l.map(x => '<a class="btn sm alt" target="_blank" rel="noopener" href="' + esc(x[1]) + '">' + esc(x[0]) + '</a>').join('');
-  }
-  $('#q-dom').addEventListener('input', domQuick);
-  domQuick();
-
-  /* ---------- AUDITORÍA ---------- */
+  /* ---------- ESTADO DE AUDITORÍA ---------- */
   const FIND = [];
-  let auditHost = '';
-  let relTexto = '';
-  let msgDono = '';
-  const SEVNAME = {crit: 'crítico', high: 'alto', med: 'medio', low: 'bajo', ok: 'ok'};
-  const PESO = {crit: 25, high: 15, med: 8, low: 3, ok: 0};
+  let auditHost = '', relTexto = '', msgDono = '', activeFilter = 'all';
+  let currentModalIdx = null, currentModalCode = '', currentModalFile = 'parche.txt';
+  const SEVNAME = {crit:'crítico', high:'alto', med:'medio', low:'bajo', ok:'ok'};
+  const PESO = {crit:22, high:14, med:7, low:3, ok:0};
 
-  function addF(sev, title, evid, why, fix, code){
-    FIND.push({sev, title, evid, why, fix, code});
+  function addF(sev, cat, title, evid, why, fix, code, fname){
+    FIND.push({sev, cat, title, evid, why, fix, code: code||'', fname: fname||'parche.txt', fixed:false});
+  }
+
+  function calcScore(){
+    let s = 100;
+    FIND.forEach(f => { if(!f.fixed) s -= PESO[f.sev]; });
+    return Math.max(0, Math.min(100, s));
+  }
+
+  function calcCats(){
+    const cats = {HTTPS:100, Cabeceras:100, DNS:100, Correo:100, Código:100, Políticas:100};
+    FIND.forEach(f => {
+      if(f.fixed) return;
+      if(cats[f.cat] !== undefined) cats[f.cat] = Math.max(0, cats[f.cat] - PESO[f.sev]*1.3);
+    });
+    return cats;
+  }
+
+  function updateDashboard(){
+    const counts = {crit:0,high:0,med:0,low:0,ok:0};
+    let issues = 0, fixed = 0;
+    FIND.forEach(f => {
+      if(f.sev !== 'ok'){ issues++; if(f.fixed) fixed++; else counts[f.sev]++; }
+      else counts.ok++;
+    });
+    const total = Math.max(1, FIND.length);
+    const score = FIND.length ? calcScore() : NaN;
+    $('#kpi-score').textContent = isNaN(score) ? '--' : score;
+    $('#kpi-grade').textContent = isNaN(score) ? 'Sin escaneo aún' : score>=90?'Grado A · Excelente':score>=80?'Grado B · Bueno':score>=55?'Grado C · Atención':score>=30?'Grado D · Frágil':'Grado E · Crítico';
+    $('#kpi-crit').textContent = counts.crit + counts.high;
+    $('#kpi-fix').textContent = fixed + ' / ' + issues;
+    $('#score-badge').textContent = isNaN(score) ? 'LISTO' : score + '/100';
+
+    ['crit','high','med','low','ok'].forEach(k => {
+      $('#b-'+k+'-n').textContent = counts[k];
+      $('#b-'+k).style.width = ((counts[k]/total)*100).toFixed(0) + '%';
+    });
+
+    drawGauge(score);
+    drawRadar(calcCats());
+    $('#btn-fix-all').disabled = issues === 0;
+    $('#cp-tudo').disabled = FIND.length === 0;
+    $('#cp-dono').disabled = FIND.length === 0;
+    $('#baixar').disabled = FIND.length === 0;
   }
 
   function renderFind(){
+    updateDashboard();
     const box = $('#out-aud');
-    let score = 100;
-    FIND.forEach(f => score -= PESO[f.sev]);
-    score = Math.max(0, Math.min(100, score));
+    const ord = {crit:0,high:1,med:2,low:3,ok:4};
+    let lista = FIND.map((f, idx) => ({f, idx})).sort((a,b) => ord[a.f.sev]-ord[b.f.sev]);
+    if(activeFilter === 'issues') lista = lista.filter(x => x.f.sev !== 'ok');
+    if(activeFilter === 'ok') lista = lista.filter(x => x.f.sev === 'ok');
 
-    const ord = {crit: 0, high: 1, med: 2, low: 3, ok: 4};
-    const lista = FIND.slice().sort((a, b) => ord[a.sev] - ord[b.sev]);
+    if(!lista.length){
+      box.innerHTML = '<p class="muted">Sin elementos para este filtro.</p>';
+      return;
+    }
 
-    const cor = score >= 80 ? '#22c795' : score >= 55 ? '#d4b03a' : '#e05263';
-    const deg = score * 3.6;
-    $('#ring').style.background = 'conic-gradient(' + cor + ' ' + deg + 'deg,#1b2833 ' + deg + 'deg)';
-    $('#ring-n').textContent = score;
-    $('#grade').textContent = score >= 90 ? 'A — bien protegido' : score >= 80 ? 'B — bueno, con ajustes' : score >= 55 ? 'C — atención' : score >= 30 ? 'D — frágil' : 'E — crítico';
-    $('#grade-txt').textContent = lista.filter(f => f.sev === 'crit' || f.sev === 'high').length + ' punto(s) de prioridad alta entre ' + FIND.length + ' comprobaciones.';
-    $('#card-score').style.display = 'block';
-    $('#card-find').style.display = 'block';
-
-    box.innerHTML = lista.map((f, i) =>
-      '<div class="find ' + f.sev + '"><div class="fh"><span class="sev s-' + f.sev + '">' + SEVNAME[f.sev] + '</span><span class="ft">' + esc(f.title) + '</span></div>'
-      + (f.evid ? '<div class="ev">' + esc(f.evid) + '</div>' : '')
-      + '<p><b>Por qué:</b> ' + esc(f.why) + '</p>'
-      + (f.sev !== 'ok' ? '<p><b>Cómo corregir:</b> ' + esc(f.fix) + '</p>' + (f.code ? '<pre>' + esc(f.code) + '</pre>' : '') : '')
-      + '<div class="row"><button class="btn sm alt" data-p="' + i + '">Copiar problema</button>'
-      + (f.sev !== 'ok' && f.code ? '<button class="btn sm" data-f="' + i + '">Copiar corrección</button>' : '')
+    box.innerHTML = lista.map(({f, idx}) =>
+      '<div class="find ' + f.sev + (f.fixed?' fixed':'') + '">'
+      + '<div class="fh">'
+      + '<span class="sev s-' + f.sev + '">' + SEVNAME[f.sev] + '</span>'
+      + '<span class="ft">' + esc(f.title) + '</span>'
+      + (f.fixed ? '<span class="badge-fixed">✓ Reparado</span>' : '')
+      + '</div>'
+      + (f.evid ? '<div class="ev"><b>Evidencia:</b> ' + esc(f.evid) + '</div>' : '')
+      + '<p><b>Por qué ocurre:</b> ' + esc(f.why) + '</p>'
+      + (f.sev !== 'ok' ? '<p><b>Solución:</b> ' + esc(f.fix) + '</p>' : '')
+      + (f.sev !== 'ok' && f.code ? '<pre>' + esc(f.code) + '</pre>' : '')
+      + '<div class="row" style="margin-top:8px">'
+      + (f.sev !== 'ok' ? '<button class="btn sm fix" data-fix="' + idx + '">' + (f.fixed?'🛠️ Ver parche':'🛠️ Reparar ahora') + '</button>' : '')
+      + '<button class="btn sm alt" data-cp-p="' + idx + '">Copiar error</button>'
+      + (f.sev !== 'ok' && f.code ? '<button class="btn sm alt" data-cp-f="' + idx + '">Copiar solución</button>' : '')
       + '</div></div>'
     ).join('');
 
-    box.querySelectorAll('[data-p]').forEach(b => b.onclick = () => {
-      const f = lista[+b.dataset.p];
-      copy('[' + SEVNAME[f.sev].toUpperCase() + '] ' + f.title + (f.evid ? '\nEvidencia: ' + f.evid : '') + '\nMotivo: ' + f.why, b);
+    box.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => openFixModal(+b.dataset.fix));
+    box.querySelectorAll('[data-cp-p]').forEach(b => b.onclick = () => {
+      const f = FIND[+b.dataset.cpP];
+      copy('[' + SEVNAME[f.sev].toUpperCase() + '] ' + f.title + (f.evid?'\nEvidencia: '+f.evid:'') + '\nMotivo: ' + f.why, b);
     });
-    box.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
-      const f = lista[+b.dataset.f];
-      copy(f.fix + (f.code ? '\n\n' + f.code : ''), b);
+    box.querySelectorAll('[data-cp-f]').forEach(b => b.onclick = () => {
+      const f = FIND[+b.dataset.cpF];
+      copy(f.fix + '\n\n' + f.code, b);
     });
 
-    relTexto = 'INFORME DE SEGURIDAD — ' + auditHost + '\nFecha: ' + new Date().toLocaleString('es-BR') + '\nNota: ' + score + '/100\n\n'
-      + lista.map(f => '[' + SEVNAME[f.sev].toUpperCase() + '] ' + f.title + (f.evid ? '\n  Evidencia: ' + f.evid : '') + '\n  Motivo: ' + f.why + (f.sev !== 'ok' ? '\n  Corrección: ' + f.fix + (f.code ? '\n' + f.code : '') : '')).join('\n\n')
-      + '\n\nRevisión realizada sobre dominio propio autorizado.';
-
-    msgDono = 'Resumen de mejoras para ' + auditHost + ':\n\n'
-      + lista.filter(f => f.sev !== 'ok').map((f, i) => (i + 1) + ') [' + SEVNAME[f.sev].toUpperCase() + '] ' + f.title + ' — ' + f.fix).join('\n');
+    relTexto = 'INFORME DIOS SOC — ' + auditHost + '\nFecha: ' + new Date().toLocaleString('es-BR') + '\nNota: ' + calcScore() + '/100\n\n'
+      + FIND.map(f => '[' + SEVNAME[f.sev].toUpperCase() + (f.fixed?' / REPARADO':'') + '] ' + f.title + (f.evid?'\n  Evidencia: '+f.evid:'') + '\n  Motivo: ' + f.why + (f.sev!=='ok'?'\n  Solución: '+f.fix+(f.code?'\n'+f.code:''):'')).join('\n\n');
+    msgDono = 'Plan de reparación para ' + auditHost + ':\n\n'
+      + FIND.filter(f => f.sev!=='ok' && !f.fixed).map((f,i) => (i+1)+') ['+SEVNAME[f.sev].toUpperCase()+'] '+f.title+' — '+f.fix).join('\n');
   }
 
+  document.querySelectorAll('#filter-row button').forEach(b => b.onclick = () => {
+    activeFilter = b.dataset.f;
+    renderFind();
+  });
+
+  /* MODAL DE REPARACIÓN */
+  function openFixModal(idx){
+    const f = FIND[idx];
+    currentModalIdx = idx;
+    currentModalCode = f.code || ('# Guía de corrección para ' + f.title + '\n# ' + f.fix);
+    currentModalFile = f.fname || 'reparacion-' + auditHost + '.txt';
+    $('#modal-title').textContent = '🛠️ Reparar: ' + f.title;
+    $('#modal-body').innerHTML =
+      '<div class="find ' + f.sev + '" style="margin-bottom:12px">'
+      + '<div class="fh"><span class="sev s-' + f.sev + '">' + SEVNAME[f.sev] + '</span><span class="ft">' + esc(auditHost) + '</span></div>'
+      + '<p><b>Diagnóstico:</b> ' + esc(f.why) + '</p>'
+      + '<p><b>Qué debes hacer:</b> ' + esc(f.fix) + '</p></div>'
+      + '<p class="muted" style="margin-bottom:6px"><b>Parche listo para aplicar</b> (copia o descarga el archivo y súbelo a tu servidor/Hostinger/Vercel o zona DNS):</p>'
+      + '<pre>' + esc(currentModalCode) + '</pre>';
+    $('#modal-mark').textContent = f.fixed ? '↩ Desmarcar' : '✓ Marcar como reparado';
+    $('#fix-modal').classList.add('on');
+  }
+
+  $('#btn-fix-all').onclick = () => {
+    const issues = FIND.filter(f => f.sev !== 'ok' && !f.fixed);
+    if(!issues.length) return;
+    currentModalIdx = 'all';
+    currentModalFile = 'reparacion-completa-' + auditHost + '.txt';
+    currentModalCode = '# PAQUETE DE REPARACIÓN COMPLETA — ' + auditHost + '\n# Generado: ' + new Date().toLocaleString('es-BR') + '\n\n'
+      + issues.map((f,i) => '### ' + (i+1) + '. [' + SEVNAME[f.sev].toUpperCase() + '] ' + f.title + '\n# Acción: ' + f.fix + '\n' + (f.code||'') + '\n').join('\n----------------------------------------\n\n');
+    $('#modal-title').textContent = '🛠️ Paquete de Reparación Completa (' + issues.length + ' fallas)';
+    $('#modal-body').innerHTML =
+      '<p class="muted" style="margin-bottom:10px">Este paquete reúne todas las correcciones pendientes para <b>' + esc(auditHost) + '</b> (Nginx / Apache / DNS / HTML) en un solo archivo listo para aplicar:</p>'
+      + '<pre>' + esc(currentModalCode) + '</pre>';
+    $('#modal-mark').textContent = '✓ Marcar todas como reparadas';
+    $('#fix-modal').classList.add('on');
+  };
+
+  $('#modal-close').onclick = () => $('#fix-modal').classList.remove('on');
+  $('#modal-copy').onclick = e => copy(currentModalCode, e.currentTarget);
+  $('#modal-dl').onclick = () => downloadText(currentModalFile, currentModalCode);
+  $('#modal-mark').onclick = () => {
+    if(currentModalIdx === 'all'){
+      FIND.forEach(f => { if(f.sev!=='ok') f.fixed = true; });
+      setLog('log-aud','Todas las fallas marcadas como reparadas.','ok');
+    } else if(currentModalIdx !== null){
+      FIND[currentModalIdx].fixed = !FIND[currentModalIdx].fixed;
+      setLog('log-aud','Estado actualizado: ' + FIND[currentModalIdx].title,'ok');
+    }
+    $('#fix-modal').classList.remove('on');
+    renderFind();
+  };
+
+  /* PROGRESO EN VIVO */
+  function initProgress(steps){
+    $('#prog-wrap').classList.add('on');
+    $('#prog-bar').style.width = '0%';
+    $('#prog-pct').textContent = '0%';
+    $('#prog-spin').style.display = 'inline-block';
+    $('#prog-steps').innerHTML = steps.map((s,i) => '<div class="step-pill" id="st-'+i+'">○ ' + esc(s) + '</div>').join('');
+  }
+  function stepState(i, state, text, pct){
+    const el = $('#st-'+i);
+    if(el){
+      el.className = 'step-pill ' + state;
+      el.textContent = (state==='done'?'✓ ':state==='err'?'✕ ':'◌ ') + el.textContent.slice(2);
+    }
+    if(text) $('#prog-text').textContent = text;
+    if(pct !== undefined){
+      $('#prog-bar').style.width = pct + '%';
+      $('#prog-pct').textContent = Math.round(pct) + '%';
+    }
+  }
+
+  /* ---------- AUDITORÍA EN PARALELO ---------- */
   async function audit(){
     const host = requireAllowed($('#q-aud').value, 'log-aud', '#out-aud');
-    if(!host){ $('#card-score').style.display = 'none'; $('#card-find').style.display = 'block'; return; }
-    auditHost = host;
-    FIND.length = 0;
-    $('#log-aud').innerHTML = '';
-    $('#out-aud').innerHTML = '';
-    setLog('log-aud', 'iniciando ' + host);
-
-    let html = '';
+    if(!host) return;
+    auditHost = host; FIND.length = 0; liveSeries.length = 0;
+    const t0 = performance.now();
+    setStatus('Escaneando ' + host);
+    setLog('log-aud','Iniciando escaneo paralelo en ' + host,'info');
+    const steps = ['HTTPS & HTML','Redirección','SPF (DNS)','DMARC (DNS)','DNSSEC','CAA','security.txt','robots.txt','HSTS Preload'];
+    initProgress(steps);
+    let done = 0;
+    const tick = (i, ok, label) => {
+      done++;
+      const pct = (done/steps.length)*100;
+      stepState(i, ok?'done':'err', 'Completado: ' + label + ' (' + done + '/' + steps.length + ')', pct);
+      $('#kpi-time').textContent = ((performance.now()-t0)/1000).toFixed(1) + 's';
+      renderFind();
+    };
     const base = 'https://' + host;
 
-    try{
-      html = await viaProxy(base, 20000);
-      addF('ok', 'HTTPS activo', '', 'El sitio responde por conexión cifrada.', '', '');
-      setLog('log-aud', 'HTTPS respondió');
-    }catch(e){
-      addF('crit', 'Sitio sin HTTPS accesible', e.message, 'Sin TLS el tráfico puede ser leído y alterado por terceros en la red.', 'Instala un certificado gratuito (Let\'s Encrypt / Certbot) y fuerza la redirección de http a https.', 'server {\n  listen 80;\n  server_name ' + host + ';\n  return 301 https://$host$request_uri;\n}');
-      setLog('log-aud', 'HTTPS falló: ' + e.message);
-    }
-
-    try{
-      const j = await alloriginsJSON('http://' + host);
-      const final = (j.status && j.status.url) || '';
-      const code = j.status && j.status.http_code;
-      if(/^https:/i.test(final)) addF('ok', 'Redirige http a https', 'http_code ' + code, 'Quien escribe la dirección sin S llega al modo seguro.', '', '');
-      else addF('high', 'La versión http no redirige a https', 'destino final: ' + final + ' (' + code + ')', 'La página queda accesible sin cifra y el contenido puede adulterarse.', 'Añade un 301 permanente de http a https y usa HSTS.', 'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;');
-    }catch(e){ addF('low', 'Redirección http→https no verificable', e.message, 'El intermediario no devolvió la cadena de redirección.', 'Comprueba manualmente abriendo la dirección con http:// en el navegador.', ''); }
-
-    const mistos = [...new Set((html.match(/(?:src|href)=["']http:\/\/[^"']+/gi) || []).map(x => x.replace(/^.*=["']/, '')))];
-    if(mistos.length) addF('high', 'Contenido mixto (recursos http en página https)', mistos.slice(0, 5).join(' | '), 'Recursos sin cifra en página segura rompen el candado y abren brecha de inyección.', 'Cambia las direcciones http:// por https:// o rutas relativas.', mistos.slice(0, 3).map(m => 'http:// -> https:// : ' + m).join('\n'));
-    else if(html) addF('ok', 'Sin contenido mixto', '', 'Todos los recursos de la página usan https.', '', '');
-
-    let semSRI = 0, scriptsExt = 0;
-    try{
-      const doc = new DOMParser().parseFromString(html, 'text/html');
-      doc.querySelectorAll('script[src]').forEach(s => {
-        const src = s.getAttribute('src') || '';
-        if(/^https?:/i.test(src)){
-          scriptsExt++;
-          if(!s.hasAttribute('integrity')) semSRI++;
+    const tasks = [
+      // 0. HTTPS & HTML
+      (async()=>{
+        const s = performance.now(); stepState(0,'run','Analizando HTTPS y HTML...');
+        try{
+          const html = await viaProxyFast(base, 9000);
+          pushLive(performance.now()-s, 'HTTPS');
+          addF('ok','HTTPS','HTTPS activo','Responde en ' + Math.round(performance.now()-s) + ' ms','El sitio entrega tráfico cifrado.','','');
+          const mistos = [...new Set((html.match(/(?:src|href)=["']http:\/\/[^"']+/gi)||[]).map(x=>x.replace(/^.*=["']/,'') ))];
+          if(mistos.length) addF('high','HTTPS','Contenido mixto (http en https)',mistos.slice(0,4).join(' | '),'Recursos sin cifrar rompen el candado TLS.','Actualiza las URLs a https://.',mistos.slice(0,5).map(m=>m+' -> '+m.replace('http://','https://')).join('\n'),'mixed-content.txt');
+          const doc = new DOMParser().parseFromString(html,'text/html');
+          let semSRI = 0, ext = 0;
+          doc.querySelectorAll('script[src]').forEach(sc=>{ if(/^https?:/i.test(sc.getAttribute('src')||'')){ ext++; if(!sc.hasAttribute('integrity')) semSRI++; } });
+          if(semSRI) addF('med','Código','Scripts externos sin SRI',semSRI+' de '+ext+' scripts','Sin integrity un CDN comprometido puede ejecutar código malicioso.','Añade integrity y crossorigin en tus etiquetas script.','<script src="https://cdn.ejemplo/app.js" integrity="sha384-..." crossorigin="anonymous"><\/script>','sri-fix.html');
+          let badBlank = 0;
+          doc.querySelectorAll('a[target="_blank"]').forEach(a=>{ if(!/noopener|noreferrer/.test(a.getAttribute('rel')||'')) badBlank++; });
+          if(badBlank) addF('low','Código','Enlaces target="_blank" sin rel="noopener"',badBlank+' enlaces','Exponen window.opener a la pestaña destino.','Añade rel="noopener noreferrer" en esos enlaces.','<a href="https://..." target="_blank" rel="noopener noreferrer">Enlace</a>','links-fix.html');
+          if(!doc.querySelector('meta[name="viewport"]')) addF('med','Código','Meta viewport ausente','<meta name="viewport">','Afecta la vista en móviles.','Incluye viewport en el <head>.','<meta name="viewport" content="width=device-width, initial-scale=1">','viewport.html');
+          tick(0,true,'HTTPS & HTML');
+        }catch(e){
+          pushLive(performance.now()-s, 'HTTPS');
+          addF('crit','HTTPS','No se pudo alcanzar HTTPS',e.message,'Sin TLS accesible o el proxy bloqueó la lectura.','Verifica tu certificado SSL y la redirección 301.','server {\n  listen 80;\n  server_name '+host+';\n  return 301 https://$host$request_uri;\n}','nginx-ssl.conf');
+          tick(0,false,'HTTPS');
         }
-      });
-      if(!doc.querySelector('meta[name="viewport"]')) addF('med', 'Sin meta viewport', 'meta[name=viewport] ausente', 'Perjudica la lectura en móvil y el posicionamiento.', 'Incluye la meta viewport responsive.', '<meta name="viewport" content="width=device-width, initial-scale=1">');
-      else addF('ok', 'Meta viewport presente', '', 'La página está preparada para pantallas pequeñas.', '', '');
+      })(),
+      // 1. Redirección
+      (async()=>{
+        const s = performance.now(); stepState(1,'run');
+        try{
+          const j = await alloriginsJSON('http://' + host, 8000);
+          pushLive(performance.now()-s, '301');
+          const fin = (j.status && j.status.url) || '';
+          if(/^https:/i.test(fin)) addF('ok','HTTPS','Redirección http → https','Destino: '+fin,'El tráfico inseguro se redirige correctamente.','','');
+          else addF('high','HTTPS','HTTP no redirige a HTTPS','Destino: '+fin,'El usuario puede navegar sin cifrado.','Activa redirección 301 a HTTPS en tu servidor o .htaccess.','RewriteEngine On\nRewriteCond %{HTTPS} off\nRewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]','.htaccess');
+          tick(1,true,'Redirección');
+        }catch(e){ pushLive(performance.now()-s,'301'); tick(1,false,'Redirección'); }
+      })(),
+      // 2. SPF
+      (async()=>{
+        const s = performance.now(); stepState(2,'run');
+        try{
+          const d = await dnsQ(host,'TXT'); pushLive(performance.now()-s,'SPF');
+          if((d.Answer||[]).some(a=>/v=spf1/i.test(a.data))) addF('ok','Correo','SPF publicado','','Evita suplantación básica de correo.','','');
+          else addF('med','Correo','SPF ausente','Sin TXT v=spf1','Cualquiera puede falsificar correos con tu dominio.','Publica un registro TXT SPF en tu zona DNS.',host+'. 3600 IN TXT "v=spf1 include:_spf.google.com ~all"','dns-spf.txt');
+          tick(2,true,'SPF');
+        }catch(e){ tick(2,false,'SPF'); }
+      })(),
+      // 3. DMARC
+      (async()=>{
+        const s = performance.now(); stepState(3,'run');
+        try{
+          const d = await dnsQ('_dmarc.'+host,'TXT'); pushLive(performance.now()-s,'DMARC');
+          if((d.Answer||[]).some(a=>/v=DMARC1/i.test(a.data))) addF('ok','Correo','DMARC publicado','','Define política contra phishing por correo.','','');
+          else addF('med','Correo','DMARC ausente','Sin TXT en _dmarc.'+host,'Sin DMARC no hay informes ni bloqueo de suplantación.','Crea el registro TXT _dmarc en tu DNS.','_dmarc.'+host+'. 3600 IN TXT "v=DMARC1; p=none; rua=mailto:dmarc@'+host+'"','dns-dmarc.txt');
+          tick(3,true,'DMARC');
+        }catch(e){ tick(3,false,'DMARC'); }
+      })(),
+      // 4. DNSSEC
+      (async()=>{
+        const s = performance.now(); stepState(4,'run');
+        try{
+          const d = await dnsQ(host,'DS'); pushLive(performance.now()-s,'DNSSEC');
+          if((d.Answer||[]).length) addF('ok','DNS','DNSSEC firmado','','Respuestas DNS protegidas criptográficamente.','','');
+          else addF('low','DNS','DNSSEC no activo','Sin registro DS','Riesgo teórico de envenenamiento DNS.','Activa DNSSEC en el panel de tu registrador (Registro.br / Hostinger).','# Activar DNSSEC en el panel DNS de ' + host,'dnssec-guia.txt');
+          tick(4,true,'DNSSEC');
+        }catch(e){ tick(4,false,'DNSSEC'); }
+      })(),
+      // 5. CAA
+      (async()=>{
+        const s = performance.now(); stepState(5,'run');
+        try{
+          const d = await dnsQ(host,'CAA'); pushLive(performance.now()-s,'CAA');
+          if((d.Answer||[]).length) addF('ok','DNS','Registro CAA presente','','Solo las CA autorizadas emiten certificados.','','');
+          else addF('low','DNS','Registro CAA ausente','Sin registro CAA','Cualquier CA puede emitir certificados para el dominio.','Agrega un registro CAA en tu DNS.',host+'. 3600 IN CAA 0 issue "letsencrypt.org"','dns-caa.txt');
+          tick(5,true,'CAA');
+        }catch(e){ tick(5,false,'CAA'); }
+      })(),
+      // 6. security.txt
+      (async()=>{
+        const s = performance.now(); stepState(6,'run');
+        try{
+          const t = await viaProxyFast(base+'/.well-known/security.txt',6500); pushLive(performance.now()-s,'sec.txt');
+          if(/contact:/i.test(t)) addF('ok','Políticas','security.txt presente','','Contacto de seguridad publicado.','','');
+          else addF('low','Políticas','security.txt inválido','No contiene Contact:','No se detecta un formato válido.','Sube /.well-known/security.txt en texto plano.','Contact: mailto:seguridad@'+host+'\nExpires: 2027-12-31T23:59:00.000Z\nPreferred-Languages: es, pt-BR','security.txt');
+          tick(6,true,'security.txt');
+        }catch(e){
+          addF('med','Políticas','security.txt ausente','404 / no accesible','Los investigadores no tienen dónde reportar vulnerabilidades.','Crea el archivo /.well-known/security.txt.','Contact: mailto:seguridad@'+host+'\nExpires: 2027-12-31T23:59:00.000Z\nPreferred-Languages: es, pt-BR','security.txt');
+          tick(6,true,'security.txt');
+        }
+      })(),
+      // 7. robots.txt
+      (async()=>{
+        const s = performance.now(); stepState(7,'run');
+        try{
+          await viaProxyFast(base+'/robots.txt',6500); pushLive(performance.now()-s,'robots');
+          addF('ok','Políticas','robots.txt presente','','Directivas de indexación publicadas.','','');
+          tick(7,true,'robots.txt');
+        }catch(e){
+          addF('low','Políticas','robots.txt ausente','No accesible','Sin guía para buscadores.','Sube robots.txt en la raíz de tu web.','User-agent: *\nDisallow: /admin\nSitemap: https://'+host+'/sitemap.xml','robots.txt');
+          tick(7,true,'robots.txt');
+        }
+      })(),
+      // 8. HSTS preload
+      (async()=>{
+        const s = performance.now(); stepState(8,'run');
+        try{
+          const r = await fetch('https://hstspreload.org/api/v2/status?domain='+encodeURIComponent(host));
+          const d = await r.json(); pushLive(performance.now()-s,'HSTS');
+          if(d.status==='preloaded') addF('ok','Cabeceras','HSTS Preload activo','status: preloaded','Navegadores fuerzan HTTPS desde la primera visita.','','');
+          else addF('med','Cabeceras','HSTS no pre-cargado','status: '+(d.status||'unknown'),'El primer acceso aún podría ser HTTP.','Añade la cabecera Strict-Transport-Security.','Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"','hsts.htaccess');
+          tick(8,true,'HSTS');
+        }catch(e){ tick(8,false,'HSTS'); }
+      })()
+    ];
 
-      const gen = doc.querySelector('meta[name="generator"]');
-      if(gen) addF('low', 'Tecnología expuesta en el HTML', gen.getAttribute('content') || '', 'Saber la versión del CMS ayuda a apuntar a fallos conocidos.', 'Quita la meta generator u oculta la versión.', '<meta name="generator" content="">');
-
-      if(doc.querySelector('meta[http-equiv="Content-Security-Policy"]')) addF('ok', 'CSP presente en el HTML', '', 'Hay política de contenido declarada en la página.', '', '');
-
-      let alvoBlank = 0, semNoopener = 0;
-      doc.querySelectorAll('a[target="_blank"]').forEach(a => { alvoBlank++; const rel = a.getAttribute('rel') || ''; if(!/noopener|noreferrer/.test(rel)) semNoopener++; });
-      if(semNoopener) addF('low', 'Enlaces target=_blank sin rel=noopener', semNoopener + ' de ' + alvoBlank + ' enlaces', 'La página abierta obtiene acceso al objeto window.opener.', 'Añade rel="noopener noreferrer" en todo enlace con target="_blank".', '<a href="..." target="_blank" rel="noopener noreferrer">');
-
-      let formHttp = 0;
-      doc.querySelectorAll('form').forEach(f => { const ac = f.getAttribute('action') || ''; if(/^http:\/\//i.test(ac)) formHttp++; });
-      if(formHttp) addF('high', 'Formulario envía datos por http', formHttp + ' formulario(s)', 'Los datos escritos viajan sin cifra.', 'Corrige la action del formulario a https.', 'form action="https://' + host + '/..."');
-    }catch(e){ setLog('log-aud', 'parse html: ' + e.message); }
-
-    if(scriptsExt && semSRI) addF('med', 'Scripts externos sin SRI', semSRI + ' de ' + scriptsExt + ' scripts externos', 'Si el CDN se compromete, el script corre sin verificación de integridad.', 'Añade integrity y crossorigin en scripts de terceros.', '<script src="https://cdn.ejemplo/x.js" integrity="sha384-..." crossorigin="anonymous"><\/script>');
-
-    try{
-      const spf = await dnsQ(host, 'TXT');
-      const txts = (spf.Answer || []).map(a => a.data);
-      if(txts.some(t => /v=spf1/i.test(t))) addF('ok', 'SPF publicado', '', 'Ayuda a impedir falsificación de correo en nombre del dominio.', '', '');
-      else addF('med', 'SPF ausente', 'ningún TXT con v=spf1', 'Sin SPF es fácil enviar correo falso usando el dominio.', 'Publica un TXT con v=spf1 autorizando solo los servidores reales y terminando en -all.', host + '. 3600 IN TXT "v=spf1 include:_spf.tuproveedor.com -all"');
-    }catch(e){ addF('low', 'SPF no verificable', e.message, 'Fallo en la consulta DNS pública.', 'Comprueba con dig o MXToolbox.', ''); }
-
-    try{
-      const dm = await dnsQ('_dmarc.' + host, 'TXT');
-      if((dm.Answer || []).some(a => /v=DMARC1/i.test(a.data))) addF('ok', 'DMARC publicado', '', 'Define qué hacer con el correo que falla la autenticación.', '', '');
-      else addF('med', 'DMARC ausente', 'ningún TXT en _dmarc', 'Sin DMARC no hay política ni informes contra falsificación.', 'Publica la política empezando en p=none con informes y evoluciona a quarantine.', '_dmarc.' + host + '. 3600 IN TXT "v=DMARC1; p=none; rua=mailto:dmarc@' + host + '"');
-    }catch(e){}
-
-    try{
-      const ds = await dnsQ(host, 'DS');
-      if((ds.Answer || []).length) addF('ok', 'DNSSEC firmado', '', 'Las respuestas DNS se validan criptográficamente.', '', '');
-      else addF('low', 'DNSSEC ausente', 'sin registro DS', 'Sin DNSSEC hay riesgo de envenenamiento de caché DNS.', 'Activa DNSSEC en el panel del registrador y publica los DS.', '');
-    }catch(e){}
-
-    try{
-      const caa = await dnsQ(host, 'CAA');
-      if((caa.Answer || []).length) addF('ok', 'CAA definido', '', 'Solo las CA autorizadas emiten certificado para el dominio.', '', '');
-      else addF('low', 'CAA ausente', 'sin registro CAA', 'Cualquier autoridad certificadora puede emitir certificado para el dominio.', 'Publica CAA apuntando solo a tu CA.', host + '. 3600 IN CAA 0 issue "letsencrypt.org"');
-    }catch(e){}
-
-    for(const item of [
-      ['.well-known/security.txt', 'med', 'security.txt ausente', 'Los investigadores no saben dónde reportar fallos.', 'Publica /.well-known/security.txt con contacto y validez.', 'Contact: mailto:seguridad@' + host + '\nExpires: 2027-12-31T23:59:00.000Z\nPreferred-Languages: es, pt-BR'],
-      ['robots.txt', 'low', 'robots.txt ausente', 'Sin archivo, los rastreadores no reciben orientación de indexación.', 'Publica un robots.txt con las áreas abiertas y cerradas.', 'User-agent: *\nDisallow: /admin\nSitemap: https://' + host + '/sitemap.xml']
-    ]){
-      const [path, sev, title, why, fix, code] = item;
-      try{
-        const t = await viaProxy(base + '/' + path, 12000);
-        if(/<!doctype html|<html/i.test(t) && path.endsWith('.txt')) addF('low', path + ' devuelve HTML', 'el contenido no es texto puro', 'Probablemente se sirve la página de error 404.', 'Sirve el archivo con Content-Type text/plain.', '');
-        else addF('ok', path + ' presente', '', 'Archivo de política disponible.', '', '');
-      }catch(e){ addF(sev, title, e.message, why, fix, code); }
-    }
-
-    try{
-      const r = await fetch('https://hstspreload.org/api/v2/status?domain=' + encodeURIComponent(host));
-      const d = await r.json();
-      if(d.status === 'preloaded') addF('ok', 'HSTS pre-cargado', 'status: ' + d.status, 'Los navegadores ya fuerzan https antes del primer acceso.', '', '');
-      else addF('med', 'HSTS no pre-cargado', 'status: ' + (d.status || 'desconocido'), 'Sin precarga el primer acceso aún puede salir por http.', 'Envía el dominio a la lista HSTS preload con max-age alto e includeSubDomains.', 'Strict-Transport-Security: max-age=31536000; includeSubDomains; preload');
-    }catch(e){ addF('low', 'Estado HSTS no verificable', e.message, 'Consulta directa bloqueada por el navegador.', 'Comprueba en hstspreload.org.', ''); }
-
+    await Promise.allSettled(tasks);
+    $('#prog-spin').style.display = 'none';
+    $('#prog-text').textContent = 'Auditoría finalizada en ' + ((performance.now()-t0)/1000).toFixed(1) + 's';
+    setStatus('Completado (' + calcScore() + '/100)');
+    setLog('log-aud','Escaneo completo: ' + FIND.length + ' verificaciones, nota ' + calcScore() + '/100','ok');
     renderFind();
-    setLog('log-aud', 'auditoría terminada: ' + FIND.length + ' comprobaciones');
   }
 
   async function checkHeaders(){
     const host = requireAllowed($('#q-aud').value, 'log-aud', '#out-aud');
-    if(!host){ $('#card-score').style.display = 'none'; $('#card-find').style.display = 'block'; return; }
-    auditHost = host;
-    $('#card-score').style.display = 'none';
-    $('#card-find').style.display = 'none';
-    $('#out-aud').innerHTML = '';
-    setLog('log-aud', 'leyendo cabeceras de ' + host);
-    let txt = '';
-    try{ txt = await viaProxy('https://api.hackertarget.com/httpheaders/?q=' + encodeURIComponent(host), 25000); }
-    catch(e){ $('#out-aud').innerHTML = '<p class="muted">Servicio de cabeceras no disponible (' + esc(e.message) + '). Usa Security Headers del panel externo.</p>'; setLog('log-aud', 'falló cabeceras'); return; }
-    const low = txt.toLowerCase();
-    const reglas = [
-      ['strict-transport-security', 'med', 'HSTS ausente', 'Sin HSTS el navegador puede volver a http.', 'Añade HSTS con max-age alto.', 'Strict-Transport-Security: max-age=31536000; includeSubDomains'],
-      ['content-security-policy', 'high', 'CSP ausente', 'Sin CSP el impacto de XSS crece mucho.', 'Define una CSP restrictiva y prueba antes en report-only.', "Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'"],
-      ['x-frame-options', 'med', 'X-Frame-Options ausente', 'El sitio puede incrustarse en iframes ajenos (clickjacking).', 'Envía X-Frame-Options o frame-ancestors en la CSP.', 'X-Frame-Options: SAMEORIGIN'],
-      ['x-content-type-options', 'low', 'X-Content-Type-Options ausente', 'El navegador puede adivinar tipos MIME.', 'Envía nosniff.', 'X-Content-Type-Options: nosniff'],
-      ['referrer-policy', 'low', 'Referrer-Policy ausente', 'La URL de origen se filtra a terceros.', 'Define una política estricta.', 'Referrer-Policy: strict-origin-when-cross-origin'],
-      ['permissions-policy', 'low', 'Permissions-Policy ausente', 'Cámara, micrófono y ubicación quedan sin límite declarado.', 'Restringe las APIs que no uses.', 'Permissions-Policy: camera=(), microphone=(), geolocation=()']
-    ];
-    FIND.length = 0;
-    reglas.forEach(([h, sev, title, why, fix, code]) => {
-      if(low.includes(h)) addF('ok', 'Cabecera ' + h + ' presente', '', 'Protección declarada.', '', '');
-      else addF(sev, title, 'cabecera ' + h + ' no encontrada', why, fix, code);
-    });
-    if(/server:\s*(.+)/i.test(txt)) addF('low', 'Servidor revela versión', (txt.match(/server:\s*(.+)/i) || [])[1], 'La versión facilita buscar exploits conocidos.', 'Oculta la firma del servidor (server_tokens off en nginx).', 'server_tokens off;');
-    if(/x-powered-by:/i.test(txt)) addF('low', 'X-Powered-By revela tecnología', (txt.match(/x-powered-by:\s*(.+)/i) || [])[1], 'Expone el stack del servidor.', 'Desactiva la cabecera X-Powered-By.', 'expose_php = Off');
-    renderFind();
-    setLog('log-aud', 'cabeceras revisadas');
+    if(!host) return;
+    auditHost = host; FIND.length = 0; setStatus('Cabeceras: '+host);
+    setLog('log-aud','Leyendo cabeceras HTTP de ' + host,'info');
+    try{
+      const s = performance.now();
+      const txt = await viaProxyFast('https://api.hackertarget.com/httpheaders/?q='+encodeURIComponent(host),12000);
+      pushLive(performance.now()-s,'HDR');
+      const low = txt.toLowerCase();
+      [
+        ['strict-transport-security','med','HSTS ausente','El navegador podría volver a HTTP.','Añade Strict-Transport-Security.','Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"'],
+        ['content-security-policy','high','CSP ausente','Mayor impacto ante XSS.','Define Content-Security-Policy.',"Header set Content-Security-Policy \"default-src 'self'; object-src 'none'; base-uri 'self'\""],
+        ['x-frame-options','med','X-Frame-Options ausente','Riesgo de clickjacking.','Añade X-Frame-Options.','Header always set X-Frame-Options "SAMEORIGIN"'],
+        ['x-content-type-options','low','X-Content-Type-Options ausente','MIME sniffing permitido.','Añade nosniff.','Header always set X-Content-Type-Options "nosniff"'],
+        ['referrer-policy','low','Referrer-Policy ausente','Filtra URLs de origen.','Define Referrer-Policy.','Header always set Referrer-Policy "strict-origin-when-cross-origin"'],
+        ['permissions-policy','low','Permissions-Policy ausente','APIs de navegador sin restringir.','Añade Permissions-Policy.','Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"']
+      ].forEach(([h,sev,t,w,fx,code])=>{
+        if(low.includes(h)) addF('ok','Cabeceras','Cabecera '+h+' presente','','Protección activa.','','');
+        else addF(sev,'Cabeceras',t,h+' no encontrada',w,fx,code,'headers.htaccess');
+      });
+      setStatus('Cabeceras listas'); renderFind();
+    }catch(e){ setLog('log-aud','Cabeceras falló: '+e.message,'err'); setStatus('Error'); }
   }
 
   const RUTAS = [
-    ['.env', 'crit', 'Archivo .env expuesto', 'Variables de entorno con claves de base de datos y API quedan públicas.', 'Mueve el .env fuera del webroot o bloquea su acceso.', 'location ~ /\\.env { deny all; }', /^[A-Z0-9_]+=/m],
-    ['.git/config', 'crit', 'Repositorio .git expuesto', 'Es posible reconstruir el código fuente completo.', 'Bloquea el acceso a /.git/.', 'location ~ /\\.git { deny all; }', /\[core\]/],
-    ['server-status', 'med', 'server-status de Apache expuesto', 'Muestra peticiones, IPs y carga del servidor.', 'Restringe server-status únicamente a tu IP fija.', '<Location "/server-status">\n  Require ip TU.IP.FIJA.AQUI\n</Location>', /Apache Server Status/i],
-    ['phpinfo.php', 'med', 'phpinfo() expuesto', 'Revela rutas, módulos y configuración del PHP.', 'Elimina el archivo tras revisarlo.', 'rm phpinfo.php', /phpinfo\(\)/i],
-    ['wp-login.php', 'low', 'WordPress detectado', 'El panel de acceso queda al descubierto para fuerza bruta.', 'Limita intentos, usa 2FA y cambia la URL de acceso.', '# con plugin de seguridad: limitar intentos y 2FA', /user_login/i],
-    ['admin', 'low', 'Ruta /admin responde', 'Panel de administración localizable por ruta común.', 'Protege /admin con autenticación básica o IP permitida.', 'location /admin { auth_basic "restricted"; auth_basic_user_file /etc/nginx/.htpasswd; }', null]
+    ['.env','crit','Archivo .env expuesto','Claves y credenciales públicas.','Bloquea el acceso a .env.','<Files ".env">\n  Require all denied\n</Files>',/^[A-Z0-9_]+=/m],
+    ['.git/config','crit','Repositorio .git expuesto','Código fuente descargable.','Bloquea /.git/.','RedirectMatch 404 /\\.git',/\[core\]/],
+    ['phpinfo.php','med','phpinfo() expuesto','Revela configuración del servidor.','Elimina phpinfo.php.','rm phpinfo.php',/phpinfo\(\)/i],
+    ['admin','low','Ruta /admin responde','Panel accesible por ruta común.','Protege con contraseña o IP.','AuthType Basic\nAuthName "Admin"\nRequire valid-user',null]
   ];
-
   async function checkPaths(){
     const host = requireAllowed($('#q-aud').value, 'log-aud', '#out-aud');
-    if(!host){ $('#card-score').style.display = 'none'; $('#card-find').style.display = 'block'; return; }
-    auditHost = host;
-    FIND.length = 0;
-    $('#out-aud').innerHTML = '';
-    $('#card-score').style.display = 'none';
-    $('#card-find').style.display = 'none';
-    setLog('log-aud', 'probando rutas sensibles en ' + host);
-    for(const [path, sev, title, why, fix, code, sig] of RUTAS){
+    if(!host) return;
+    auditHost = host; FIND.length = 0; setStatus('Rutas: '+host);
+    setLog('log-aud','Probando rutas sensibles en paralelo...','info');
+    await Promise.allSettled(RUTAS.map(async ([p,sev,t,w,fx,code,sig])=>{
+      const s = performance.now();
       try{
-        const t = await viaProxy('https://' + host + '/' + path, 11000);
-        const ok = sig ? sig.test(t) : true;
-        if(ok) addF(sev, title, '/' + path + ' responde', why, fix, code);
-        else addF('low', 'Ruta /' + path + ' responde sin firma esperada', '/' + path, 'Puede ser una página de error disfrazada.', 'Revisa manualmente.', '');
-      }catch(e){ addF('ok', 'Ruta /' + path + ' no expuesta', '', 'No responde públicamente.', '', ''); }
-      setLog('log-aud', 'probado /' + path);
-    }
-    renderFind();
-    setLog('log-aud', 'rutas terminadas');
+        const txt = await viaProxyFast('https://'+host+'/'+p, 6500);
+        pushLive(performance.now()-s,'/'+p);
+        if(sig ? sig.test(txt) : true) addF(sev,'Código',t,'/'+p+' responde',w,fx,code,'rutas.htaccess');
+        else addF('ok','Código','Ruta /'+p+' segura','','No contiene firma sensible.','','');
+      }catch(e){ addF('ok','Código','Ruta /'+p+' no expuesta','','No accesible públicamente.','',''); }
+    }));
+    setStatus('Rutas listas'); renderFind();
   }
 
   async function checkPorts(){
     const host = requireAllowed($('#q-aud').value, 'log-aud', '#out-aud');
-    if(!host){ $('#card-score').style.display = 'none'; $('#card-find').style.display = 'block'; return; }
-    auditHost = host;
-    $('#out-aud').innerHTML = '<p class="muted">Escaneo externo en curso (puede tardar hasta 40 s)...</p>';
-    $('#card-find').style.display = 'none';
-    $('#card-score').style.display = 'none';
-    setLog('log-aud', 'nmap externo ' + host);
+    if(!host) return;
+    setStatus('Puertos: '+host); setLog('log-aud','Ejecutando escaneo externo de puertos...','info');
     try{
-      const t = await viaProxy('https://api.hackertarget.com/nmap/?q=' + encodeURIComponent(host), 45000);
-      const abertos = t.split('\n').filter(l => /open/i.test(l));
-      $('#out-aud').innerHTML = '<div class="card"><h2>Puertos y servicios</h2>'
-        + (abertos.length ? '<pre>' + esc(abertos.join('\n')) + '</pre>' : '<p class="muted">Sin puertos abiertos informados.</p>')
-        + '<p class="muted">Los puertos abiertos aumentan la superficie de ataque. Cierra lo que no uses y filtra por firewall.</p>'
-        + '<div class="row"><button class="btn sm alt" id="cp-ports">Copiar resultado</button></div></div>';
-      $('#cp-ports').onclick = e => copy(abertos.join('\n'), e.currentTarget);
-      setLog('log-aud', abertos.length + ' puerto(s) abierto(s)');
-    }catch(e){
-      $('#out-aud').innerHTML = '<p class="muted">Escaneo externo no disponible (' + esc(e.message) + ').</p>';
-      setLog('log-aud', 'falló puertos');
-    }
+      const s = performance.now();
+      const t = await viaProxyFast('https://api.hackertarget.com/nmap/?q='+encodeURIComponent(host), 18000);
+      pushLive(performance.now()-s,'NMAP');
+      const open = t.split('\n').filter(l=>/open/i.test(l));
+      $('#out-aud').innerHTML = '<div class="find low"><div class="fh"><span class="sev s-low">puertos</span><span class="ft">Resultado Nmap externo — '+esc(host)+'</span></div>'
+        + '<pre>'+esc(open.join('\n') || 'Sin puertos abiertos informados.')+'</pre></div>';
+      setStatus('Puertos listos'); setLog('log-aud',open.length+' puerto(s) abierto(s)','ok');
+    }catch(e){ setLog('log-aud','Puertos falló: '+e.message,'err'); setStatus('Error'); }
   }
 
   $('#go-aud').onclick = audit;
   $('#go-head').onclick = checkHeaders;
   $('#go-paths').onclick = checkPaths;
   $('#go-ports').onclick = checkPorts;
-  $('#q-aud').addEventListener('keydown', e => { if(e.key === 'Enter') $('#go-aud').click(); });
+  $('#clr-log').onclick = () => $('#log-aud').innerHTML = 'Consola limpia.';
   $('#clr-aud').onclick = () => {
-    $('#q-aud').value = ''; FIND.length = 0;
-    $('#out-aud').innerHTML = ''; $('#log-aud').textContent = 'listo.';
-    $('#card-score').style.display = 'none'; $('#card-find').style.display = 'none';
-    extLinks();
+    FIND.length = 0; liveSeries.length = 0;
+    $('#prog-wrap').classList.remove('on');
+    $('#out-aud').innerHTML = '<p class="muted">Listo para un nuevo escaneo.</p>';
+    $('#kpi-time').textContent = '0.0s';
+    setStatus('En espera'); drawLive(); updateDashboard();
   };
-
   $('#cp-tudo').onclick = e => copy(relTexto, e.currentTarget);
   $('#cp-dono').onclick = e => copy(msgDono, e.currentTarget);
-  $('#baixar').onclick = () => {
-    const b = new Blob([relTexto], {type: 'text/plain;charset=utf-8'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = 'informe-seguridad-' + auditHost + '.txt';
-    a.click();
-  };
+  $('#baixar').onclick = () => downloadText('informe-dios-'+auditHost+'.txt', relTexto);
 
   function extLinks(){
-    const host = normDomain($('#q-aud').value);
-    if(!host || !isAllowed(host)){
-      $('#links-ext').innerHTML = '<p class="muted">Selecciona o escribe un dominio de <code>MIS_DOMINIOS</code> arriba.</p>';
-      return;
-    }
-    const e = encodeURIComponent(host);
-    const l = [
-      ['Security Headers', 'https://securityheaders.com/?q=' + e],
-      ['Mozilla Observatory', 'https://developer.mozilla.org/observatory/analyze?host=' + e],
-      ['SSL Labs', 'https://www.ssllabs.com/ssltest/analyze.html?d=' + e],
-      ['HSTS Preload', 'https://hstspreload.org/?domain=' + e],
-      ['URLScan', 'https://urlscan.io/domain/' + e],
-      ['VirusTotal', 'https://www.virustotal.com/gui/domain/' + e],
-      ['MXToolbox', 'https://mxtoolbox.com/domain/' + e],
-      ['CSP Evaluator', 'https://csp-evaluator.withgoogle.com/']
-    ];
-    $('#links-ext').innerHTML = l.map(x => '<a class="btn sm alt" target="_blank" rel="noopener" href="' + esc(x[1]) + '">' + esc(x[0]) + '</a>').join('');
+    const h = normDomain($('#q-aud').value);
+    if(!h || !isAllowed(h)){ $('#links-ext').innerHTML = '<p class="muted">Selecciona un dominio autorizado.</p>'; return; }
+    const e = encodeURIComponent(h);
+    $('#links-ext').innerHTML = [
+      ['Security Headers','https://securityheaders.com/?q='+e],
+      ['Mozilla Observatory','https://developer.mozilla.org/observatory/analyze?host='+e],
+      ['SSL Labs','https://www.ssllabs.com/ssltest/analyze.html?d='+e],
+      ['HSTS Preload','https://hstspreload.org/?domain='+e],
+      ['VirusTotal','https://www.virustotal.com/gui/domain/'+e],
+      ['MXToolbox','https://mxtoolbox.com/domain/'+e]
+    ].map(x=>'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(x[1])+'">'+esc(x[0])+'</a>').join('');
   }
-  $('#q-aud').addEventListener('input', extLinks);
-  extLinks();
+  $('#q-aud').addEventListener('input', () => { extLinks(); renderDomList(); });
+  extLinks(); drawLive(); drawGauge(NaN); drawRadar({HTTPS:0,Cabeceras:0,DNS:0,Correo:0,Código:0,Políticas:0});
+
+  /* ---------- RDAP & DNS ---------- */
+  function domQuick(){
+    const h = normDomain($('#q-dom').value);
+    if(!h || !isAllowed(h)){ $('#dom-quick').innerHTML = ''; return; }
+    const e = encodeURIComponent(h);
+    $('#dom-quick').innerHTML = [
+      ['crt.sh','https://crt.sh/?q='+e],['Wayback','https://web.archive.org/web/*/'+e],
+      ['VirusTotal','https://www.virustotal.com/gui/domain/'+e],['IntoDNS','https://intodns.com/'+e]
+    ].map(x=>'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(x[1])+'">'+esc(x[0])+'</a>').join('');
+  }
+  $('#q-dom').addEventListener('input', domQuick); domQuick();
+  $('#go-dom').onclick = async () => {
+    const host = requireAllowed($('#q-dom').value,'log-dom','#out-dom'); if(!host) return;
+    $('#out-dom').innerHTML = '<p class="muted">Consultando RDAP...</p>';
+    $('#out-dns').innerHTML = '<p class="muted">Consultando DNS...</p>';
+    setLog('log-dom','Consultando '+host,'info');
+    try{
+      const txt = await viaProxyFast('https://rdap.org/domain/'+encodeURIComponent(host),9000);
+      const d = JSON.parse(txt);
+      $('#out-dom').innerHTML = '<div class="kv"><b>Dominio</b><span>'+esc(d.ldhName||host)+'</span><b>Estado</b><span>'+esc((d.status||[]).join(', ')||'—')+'</span><b>Nameservers</b><span>'+esc((d.nameservers||[]).map(n=>n.ldhName).join(', ')||'—')+'</span></div><pre>'+esc(txt.slice(0,2500))+'</pre>';
+      setLog('log-dom','RDAP ok','ok');
+    }catch(e){ $('#out-dom').innerHTML = '<p class="muted">RDAP no disponible ('+esc(e.message)+').</p>'; }
+    const tipos = ['A','AAAA','MX','NS','TXT','CAA'];
+    const res = await Promise.all(tipos.map(t => dnsQ(host,t).then(d=>[t,(d.Answer||[]).map(a=>a.data).join('\n')||'—']).catch(()=>[t,'error'])));
+    $('#out-dns').innerHTML = '<div class="kv">' + res.map(([t,v])=>'<b>'+t+'</b><span>'+esc(v)+'</span>').join('') + '</div>';
+  };
+  $('#clr-dom').onclick = () => { $('#out-dom').innerHTML = ''; $('#out-dns').innerHTML = ''; };
 
   /* ---------- ARSENAL ---------- */
   const GRUPOS = [
-    ['Cabeceras y TLS', [
-      ['Security Headers', 'https://securityheaders.com/?q={d}'],
-      ['Observatory Mozilla', 'https://developer.mozilla.org/observatory/analyze?host={d}'],
-      ['SSL Labs', 'https://www.ssllabs.com/ssltest/analyze.html?d={d}'],
-      ['ImmuniWeb SSL', 'https://www.immuniweb.com/ssl/?id={d}'],
-      ['HSTS Preload', 'https://hstspreload.org/?domain={d}'],
-      ['CSP Evaluator', 'https://csp-evaluator.withgoogle.com/'],
-      ['Certificados crt.sh', 'https://crt.sh/?q={d}'],
-      ['Prueba de redirección', 'https://httpstatus.io/?url=https://{d}']
-    ]],
-    ['DNS y correo', [
-      ['IntoDNS', 'https://intodns.com/{d}'],
-      ['MXToolbox', 'https://mxtoolbox.com/domain/{d}'],
-      ['Analizador DMARC', 'https://dmarcian.com/dmarc-inspector/?domain={d}'],
-      ['DNSSEC Debugger', 'https://dnssec-debugger.verisignlabs.com/{d}'],
-      ['Blacklist correo', 'https://mxtoolbox.com/blacklists.aspx'],
-      ['SPF Surveyor', 'https://dmarcian.com/spf-survey/?domain={d}'],
-      ['DNSDumpster', 'https://dnsdumpster.com/']
-    ]],
-    ['Reputación y huella', [
-      ['VirusTotal', 'https://www.virustotal.com/gui/domain/{d}'],
-      ['URLScan', 'https://urlscan.io/domain/{d}'],
-      ['Wayback Machine', 'https://web.archive.org/web/*/{d}'],
-      ['Google Safe Browsing', 'https://transparencyreport.google.com/safe-browsing/search?url={d}'],
-      ['Subdominios', 'https://crt.sh/?q=%25.{d}']
-    ]],
-    ['Puertos, rutas y contenido', [
-      ['Cabeceras HTTP', 'https://hackertarget.com/http-header-check/?q={d}'],
-      ['Prueba de robots', 'https://{d}/robots.txt'],
-      ['security.txt', 'https://{d}/.well-known/security.txt'],
-      ['sitemap', 'https://{d}/sitemap.xml'],
-      ['Validador W3C', 'https://validator.w3.org/nu/?doc=https://{d}'],
-      ['PageSpeed', 'https://pagespeed.web.dev/analysis?url=https://{d}']
-    ]],
-    ['Panel propio', [
-      ['Auditoría DIOS', '#aud'],
-      ['Rutas expuestas', '#paths'],
-      ['Dueño del dominio', '#dom']
-    ]]
+    ['Cabeceras y TLS',[['Security Headers','https://securityheaders.com/?q={d}'],['SSL Labs','https://www.ssllabs.com/ssltest/analyze.html?d={d}'],['HSTS Preload','https://hstspreload.org/?domain={d}'],['crt.sh','https://crt.sh/?q={d}']]],
+    ['DNS y Correo',[['IntoDNS','https://intodns.com/{d}'],['MXToolbox','https://mxtoolbox.com/domain/{d}'],['DMARC Inspector','https://dmarcian.com/dmarc-inspector/?domain={d}']]],
+    ['Reputación',[['VirusTotal','https://www.virustotal.com/gui/domain/{d}'],['URLScan','https://urlscan.io/domain/{d}'],['PageSpeed','https://pagespeed.web.dev/analysis?url=https://{d}']]]
   ];
-
+  const DORKS = [['Todo indexado','site:{d}'],['Subdominios','site:*.{d}'],['PDFs','site:{d} ext:pdf']];
   function renderArsenal(){
     const d = normDomain($('#q-ars').value);
-    if(!d || !isAllowed(d)){
-      $('#out-ars').innerHTML = '<p class="muted">Escribe o selecciona un dominio de <code>MIS_DOMINIOS</code> para activar los accesos.</p>';
-      return;
-    }
-    $('#out-ars').innerHTML = GRUPOS.map(g =>
-      '<div class="grp"><b>' + esc(g[0]) + '</b><div class="row">' + g[1].map(x => {
-        const url = x[1].replace(/\{d\}/g, d);
-        return '<a class="btn sm alt" target="_blank" rel="noopener" href="' + esc(url) + '">' + esc(x[0]) + '</a>';
-      }).join('') + '</div></div>'
-    ).join('');
+    if(!d || !isAllowed(d)){ $('#out-ars').innerHTML = '<p class="muted">Elige un dominio autorizado.</p>'; return; }
+    $('#out-ars').innerHTML = GRUPOS.map(g=>'<div class="grp"><b>'+esc(g[0])+'</b><div class="row">'+g[1].map(x=>'<a class="btn sm alt" target="_blank" rel="noopener" href="'+esc(x[1].replace(/\{d\}/g,d))+'">'+esc(x[0])+'</a>').join('')+'</div></div>').join('');
   }
-
-  const DORKS = [
-    ['Todo lo indexado', 'site:{d}'],
-    ['Subdominios', 'site:*.{d}'],
-    ['Sin la www', 'site:{d} -site:www.{d}'],
-    ['Documentos PDF', 'site:{d} ext:pdf'],
-    ['Caché de Google', 'cache:{d}']
-  ];
-
-  function dorkList(){
-    const d = normDomain($('#q-ars').value);
-    if(!d || !isAllowed(d)) return [];
-    return DORKS.map(x => x[0] + ' — ' + x[1].replace(/\{d\}/g, d));
-  }
-
   function renderDorks(){
     const d = normDomain($('#q-ars').value);
-    if(!d || !isAllowed(d)){
-      $('#out-dorks').innerHTML = '<p class="muted">Solo disponible para dominios de <code>MIS_DOMINIOS</code>.</p>';
-      return;
-    }
-    $('#out-dorks').innerHTML = DORKS.map(x => {
-      const q = x[1].replace(/\{d\}/g, d);
-      return '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(q) + '">' + esc(x[0]) + '</a>';
-    }).join('');
+    if(!d || !isAllowed(d)){ $('#out-dorks').innerHTML = ''; return; }
+    $('#out-dorks').innerHTML = DORKS.map(x=>'<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.google.com/search?q='+encodeURIComponent(x[1].replace(/\{d\}/g,d))+'">'+esc(x[0])+'</a>').join('');
   }
+  $('#q-ars').addEventListener('input', ()=>{ renderArsenal(); renderDorks(); });
+  $('#cp-dorks').onclick = e => { const d = normDomain($('#q-ars').value); if(isAllowed(d)) copy(DORKS.map(x=>x[0]+' — '+x[1].replace(/\{d\}/g,d)).join('\n'), e.currentTarget); };
+  $('#cp-arsenal').onclick = e => { const d = normDomain($('#q-ars').value); if(isAllowed(d)){ const l=[]; GRUPOS.forEach(g=>g[1].forEach(x=>l.push(g[0]+' | '+x[0]+': '+x[1].replace(/\{d\}/g,d)))); copy(l.join('\n'), e.currentTarget); } };
+  $('#clr-ars').onclick = () => { $('#q-ars').value=''; renderArsenal(); renderDorks(); };
+  renderArsenal(); renderDorks();
 
-  $('#q-ars').addEventListener('input', () => { renderArsenal(); renderDorks(); });
-  $('#out-ars').addEventListener('click', e => {
-    const a = e.target.closest('a');
-    if(!a) return;
-    if(a.getAttribute('href') === '#aud'){ $('#q-aud').value = $('#q-ars').value; document.querySelector('nav button[data-t="seguranca"]').click(); $('#go-aud').click(); e.preventDefault(); }
-    if(a.getAttribute('href') === '#paths'){ $('#q-aud').value = $('#q-ars').value; document.querySelector('nav button[data-t="seguranca"]').click(); $('#go-paths').click(); e.preventDefault(); }
-    if(a.getAttribute('href') === '#dom'){ $('#q-dom').value = $('#q-ars').value; document.querySelector('nav button[data-t="dominio"]').click(); $('#go-dom').click(); e.preventDefault(); }
-  });
-  $('#clr-ars').onclick = () => { $('#q-ars').value = ''; renderArsenal(); renderDorks(); };
-  $('#cp-dorks').onclick = e => {
-    const list = dorkList();
-    if(!list.length){ setLog('log-ars', 'selecciona un dominio autorizado primero.'); return; }
-    copy(list.join('\n'), e.currentTarget);
-  };
-  $('#cp-arsenal').onclick = e => {
-    const d = normDomain($('#q-ars').value);
-    if(!d || !isAllowed(d)){ setLog('log-ars', 'selecciona un dominio autorizado primero.'); return; }
-    const linhas = [];
-    GRUPOS.forEach(g => g[1].forEach(x => linhas.push(g[0] + ' | ' + x[0] + ': ' + x[1].replace(/\{d\}/g, d))));
-    copy(linhas.join('\n'), e.currentTarget);
-  };
-  renderArsenal();
-  renderDorks();
-
-  /* ---------- MAPA Y WEBCAMS PÚBLICAS ---------- */
-  async function geocode(q){
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=es&q=' + encodeURIComponent(q));
-    const d = await r.json();
-    if(!d.length) throw new Error('dirección no encontrada');
-    return {lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), nome: d[0].display_name};
-  }
-
-  async function overpass(lat, lon){
-    const q = '[out:json][timeout:25];(node["man_made"="surveillance"](around:5000,' + lat + ',' + lon + ');way["man_made"="surveillance"](around:5000,' + lat + ',' + lon + '););out center 80;';
-    const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
-    if(!r.ok) throw new Error('Overpass ' + r.status);
-    return r.json();
-  }
-
-  $('#go-cam').onclick = async () => {
-    const q = $('#q-cam').value.trim();
-    if(!q) return;
-    $('#out-cam').innerHTML = '<p class="muted">Buscando...</p>';
-    $('#out-mapa').innerHTML = '<p class="muted">Localizando...</p>';
-    $('#out-live').innerHTML = '<p class="muted">Generando accesos...</p>';
-    setLog('log-cam', 'geocodificando: ' + q);
-    let p;
-    try{ p = await geocode(q); }
-    catch(e){
-      setLog('log-cam', 'falló: ' + e.message);
-      $('#out-cam').innerHTML = '<p class="muted">No localicé la dirección. Prueba incluyendo ciudad y estado.</p>';
-      $('#out-mapa').innerHTML = '<p class="muted">—</p>';
-      $('#out-live').innerHTML = '<p class="muted">—</p>';
-      return;
-    }
-    setLog('log-cam', 'punto: ' + p.nome);
-    const d = 0.02;
-    const lat = p.lat, lon = p.lon;
-    $('#out-mapa').innerHTML = '<p class="muted" style="margin-bottom:8px">' + esc(p.nome) + ' (' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ')</p>'
-      + '<iframe height="300" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=' + (lon - d) + ',' + (lat - d) + ',' + (lon + d) + ',' + (lat + d) + '&layer=mapnik&marker=' + lat + ',' + lon + '"></iframe>'
-      + '<div class="row" style="margin-top:8px"><button class="btn sm alt" id="cp-coord">Copiar coordenadas</button>'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.google.com/maps/@' + lat + ',' + lon + ',17z/data=!3m1!1e1">Street View</a>'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '">Abrir en OSM</a></div>';
-    $('#cp-coord').onclick = e => copy(lat + ',' + lon, e.currentTarget);
-
-    $('#out-live').innerHTML = '<div class="row">'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.windy.com/-Webcams/webcams/' + lat + '/' + lon + '?webcams,' + lat + ',' + lon + ',11">Webcams Windy</a>'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.skylinewebcams.com/es.html">Skyline Webcams</a>'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.earthcam.com/">EarthCam</a>'
-      + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://www.ventusky.com/?p=' + lat + ';' + lon + ';5">Ventusky</a></div>'
-      + '<p class="muted" style="margin-top:8px">Webcams públicas con atribución.</p>';
-
+  /* ---------- BUSCAR ---------- */
+  $('#go-web').onclick = async () => {
+    const q = $('#q-web').value.trim(); if(!q) return;
+    const e = encodeURIComponent(q);
+    $('#lnk-g').href = 'https://www.google.com/search?q='+e;
+    $('#lnk-b').href = 'https://www.bing.com/search?q='+e;
+    $('#lnk-d').href = 'https://duckduckgo.com/?q='+e;
+    $('#lnk-gi').href = 'https://www.google.com/search?tbm=isch&q='+e;
+    $('#out-web').innerHTML = '<p class="muted">Buscando...</p>';
     try{
-      const d2 = await overpass(lat, lon);
-      const els = d2.elements || [];
-      if(!els.length){ $('#out-cam').innerHTML = '<p class="muted">Ninguna cámara de vigilancia mapeada en el radio de 5 km.</p>'; setLog('log-cam', 'ninguna cámara en OSM'); return; }
-      $('#out-cam').innerHTML = '<p class="muted" style="margin-bottom:8px">' + els.length + ' cámara(s) mapeada(s) en OpenStreetMap:</p>' + els.map(el => {
-        const la = el.lat || (el.center && el.center.lat);
-        const lo = el.lon || (el.center && el.center.lon);
-        const t = el.tags || {};
-        const nome = t.name || t.operator || 'Cámara de vigilancia';
-        const det = [t.surveillance, t.camera_type, t.surveillance_type, t.operator].filter(Boolean).join(' · ');
-        return '<div class="res"><div class="t">' + esc(nome) + '</div><div class="u">' + esc(det || 'sin detalles') + '</div>'
-          + '<div class="row"><a class="btn sm alt" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + la + '&mlon=' + lo + '#map=19/' + la + '/' + lo + '">Ver en el mapa</a>'
-          + '<button class="btn sm alt" data-c="' + la + ',' + lo + '">Copiar coordenadas</button></div></div>';
-      }).join('');
-      $('#out-cam').querySelectorAll('[data-c]').forEach(b => b.onclick = () => copy(b.dataset.c, b));
-      setLog('log-cam', els.length + ' cámaras listadas');
-    }catch(e){
-      $('#out-cam').innerHTML = '<p class="muted">La consulta de cámaras falló (' + esc(e.message) + '). Usa los accesos de webcam de arriba.</p>';
-      setLog('log-cam', 'overpass falló');
-    }
+      const html = await viaProxyFast('https://html.duckduckgo.com/html/?q='+e+'&kl=br-pt', 9000);
+      const doc = new DOMParser().parseFromString(html,'text/html');
+      const items = [...doc.querySelectorAll('.result')].slice(0,15).map(r=>{
+        const a = r.querySelector('a.result__a'); if(!a) return null;
+        return {t:a.textContent.trim(), u:a.getAttribute('href'), s:(r.querySelector('.result__snippet')||{}).textContent||''};
+      }).filter(Boolean);
+      $('#out-web').innerHTML = items.map(it=>'<div class="res"><a class="t" href="'+esc(it.u)+'" target="_blank" rel="noopener">'+esc(it.t)+'</a><div class="s">'+esc(it.s)+'</div></div>').join('') || '<p class="muted">Sin resultados. Usa los botones de arriba.</p>';
+      setLog('log-web', items.length+' resultados','ok');
+    }catch(err){ $('#out-web').innerHTML = '<p class="muted">Usa los accesos directos de Google/Bing arriba.</p>'; setLog('log-web',err.message,'err'); }
   };
-  $('#q-cam').addEventListener('keydown', e => { if(e.key === 'Enter') $('#go-cam').click(); });
-  $('#clr-cam').onclick = () => { $('#q-cam').value = ''; ['out-cam', 'out-mapa', 'out-live'].forEach(i => $('#' + i).innerHTML = '<p class="muted">Ningún resultado.</p>'); };
+  $('#clr-web').onclick = () => { $('#q-web').value=''; $('#out-web').innerHTML=''; };
+
+  /* ---------- MAPA ---------- */
+  $('#go-cam').onclick = async () => {
+    const q = $('#q-cam').value.trim(); if(!q) return;
+    try{
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
+      const d = await r.json(); if(!d.length) throw new Error('No encontrado');
+      const lat = parseFloat(d[0].lat), lon = parseFloat(d[0].lon), dl = 0.02;
+      $('#out-mapa').innerHTML = '<iframe height="290" src="https://www.openstreetmap.org/export/embed.html?bbox='+(lon-dl)+','+(lat-dl)+','+(lon+dl)+','+(lat+dl)+'&layer=mapnik&marker='+lat+','+lon+'"></iframe>';
+      $('#out-live').innerHTML = '<div class="row"><a class="btn sm alt" target="_blank" rel="noopener" href="https://www.windy.com/-Webcams/webcams/'+lat+'/'+lon+'">Webcams Windy</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://www.skylinewebcams.com/es.html">Skyline</a><a class="btn sm alt" target="_blank" rel="noopener" href="https://www.earthcam.com/">EarthCam</a></div>';
+      const ov = await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent('[out:json];node["man_made"="surveillance"](around:5000,'+lat+','+lon+');out 40;')).then(x=>x.json());
+      const els = ov.elements||[];
+      $('#out-cam').innerHTML = els.length ? els.map(el=>'<div class="res"><div class="t">'+esc((el.tags&&el.tags.name)||'Cámara pública')+'</div><div class="u">'+el.lat+', '+el.lon+'</div></div>').join('') : '<p class="muted">Ninguna cámara mapeada en 5 km.</p>';
+      setLog('log-cam','Punto localizado','ok');
+    }catch(e){ setLog('log-cam',e.message,'err'); }
+  };
+  $('#clr-cam').onclick = () => { $('#q-cam').value=''; $('#out-mapa').innerHTML=''; $('#out-cam').innerHTML=''; $('#out-live').innerHTML=''; };
 
   /* ---------- BR ---------- */
   $('#go-cnpj').onclick = async () => {
-    const n = ($('#q-cnpj').value || '').replace(/\D/g, '');
-    if(n.length !== 14){ $('#out-cnpj').innerHTML = '<p class="muted">Informa los 14 dígitos del CNPJ.</p>'; return; }
-    $('#out-cnpj').innerHTML = '<p class="muted">Consultando...</p>';
+    const n = ($('#q-cnpj').value||'').replace(/\D/g,''); if(n.length!==14) return;
     try{
-      const r = await fetch('https://brasilapi.com.br/api/cnpj/v1/' + n);
-      if(!r.ok) throw new Error('no encontrado (' + r.status + ')');
-      const d = await r.json();
-      const cam = [d.razao_social, d.nome_fantasia, d.cnpj, d.descricao_situacao_cadastral, d.cnae_fiscal_descricao, (d.logradouro || '') + ', ' + (d.numero || '') + ' ' + (d.municipio || '') + '/' + (d.uf || ''), 'CEP ' + (d.cep || ''), d.email, d.telefone1, (d.qsa || []).map(s => s.nome_socio + ' (' + s.qualificacao_socio + ')').join('; ')].filter(Boolean);
-      $('#out-cnpj').innerHTML = '<div class="kv">'
-        + '<b>Razón social</b><span>' + esc(d.razao_social || '—') + '</span>'
-        + '<b>Nombre fantasma</b><span>' + esc(d.nome_fantasia || '—') + '</span>'
-        + '<b>CNPJ</b><span>' + esc(d.cnpj || '—') + '</span>'
-        + '<b>Situación</b><span>' + esc(d.descricao_situacao_cadastral || '—') + '</span>'
-        + '<b>Apertura</b><span>' + esc(d.data_inicio_atividade || '—') + '</span>'
-        + '<b>Porte</b><span>' + esc(d.porte || '—') + '</span>'
-        + '<b>CNAE</b><span>' + esc(d.cnae_fiscal_descricao || '—') + '</span>'
-        + '<b>Dirección</b><span>' + esc((d.logradouro || '') + ', ' + (d.numero || '') + ' — ' + (d.bairro || '') + ' — ' + (d.municipio || '') + '/' + (d.uf || '') + ' — CEP ' + (d.cep || '')) + '</span>'
-        + '<b>Contacto</b><span>' + esc([d.email, d.telefone1].filter(Boolean).join(' · ') || '—') + '</span>'
-        + '<b>Socios</b><span>' + esc((d.qsa || []).map(s => s.nome_socio + ' (' + s.qualificacao_socio + ')').join('; ') || '—') + '</span>'
-        + '</div><div class="row" style="margin-top:10px"><button class="btn sm alt" id="cp-cnpj">Copiar todo</button>'
-        + '<a class="btn sm alt" target="_blank" rel="noopener" href="https://solucoes.receita.fazenda.gov.br/servicos/cnpjreva/cnpjreva_solicitacao.asp">Comprobante oficial</a></div>';
-      $('#cp-cnpj').onclick = e => copy(cam.join('\n'), e.currentTarget);
-      setLog('log-cnpj', 'consulta ok');
-    }catch(e){ $('#out-cnpj').innerHTML = '<p class="muted">Fallo: ' + esc(e.message) + '</p>'; setLog('log-cnpj', 'fallo: ' + e.message); }
+      const d = await fetch('https://brasilapi.com.br/api/cnpj/v1/'+n).then(r=>r.json());
+      $('#out-cnpj').innerHTML = '<div class="kv"><b>Razón social</b><span>'+esc(d.razao_social||'—')+'</span><b>Situación</b><span>'+esc(d.descricao_situacao_cadastral||'—')+'</span><b>Ciudad</b><span>'+esc((d.municipio||'')+'/'+(d.uf||''))+'</span></div>';
+      setLog('log-cnpj','OK','ok');
+    }catch(e){ setLog('log-cnpj',e.message,'err'); }
   };
-
   $('#go-cep').onclick = async () => {
-    const c = ($('#q-cep').value || '').replace(/\D/g, '');
-    if(c.length !== 8){ $('#out-cep').innerHTML = '<p class="muted">Informa los 8 dígitos del CEP.</p>'; return; }
-    $('#out-cep').innerHTML = '<p class="muted">Consultando...</p>';
+    const c = ($('#q-cep').value||'').replace(/\D/g,''); if(c.length!==8) return;
     try{
-      const r = await fetch('https://brasilapi.com.br/api/cep/v2/' + c);
-      if(!r.ok) throw new Error('CEP no encontrado (' + r.status + ')');
-      const d = await r.json();
-      $('#out-cep').innerHTML = '<div class="kv"><b>CEP</b><span>' + esc(d.cep) + '</span><b>Calle</b><span>' + esc(d.street || '—') + '</span>'
-        + '<b>Barrio</b><span>' + esc(d.neighborhood || '—') + '</span><b>Ciudad</b><span>' + esc(d.city || '—') + '/' + esc(d.state || '') + '</span></div>'
-        + (d.location && d.location.coordinates ? '<div class="row" style="margin-top:10px"><a class="btn sm alt" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + d.location.coordinates.latitude + '&mlon=' + d.location.coordinates.longitude + '#map=17/' + d.location.coordinates.latitude + '/' + d.location.coordinates.longitude + '">Ver en el mapa</a>'
-          + '<button class="btn sm alt" id="cam-cep">Buscar en el mapa</button></div>' : '');
-      const bc = $('#cam-cep');
-      if(bc) bc.onclick = () => { $('#q-cam').value = c; document.querySelector('nav button[data-t="cameras"]').click(); $('#go-cam').click(); };
-      setLog('log-cep', 'consulta ok');
-    }catch(e){ $('#out-cep').innerHTML = '<p class="muted">Fallo: ' + esc(e.message) + '</p>'; }
+      const d = await fetch('https://brasilapi.com.br/api/cep/v2/'+c).then(r=>r.json());
+      $('#out-cep').innerHTML = '<div class="kv"><b>CEP</b><span>'+esc(d.cep)+'</span><b>Calle</b><span>'+esc(d.street||'—')+'</span><b>Barrio</b><span>'+esc(d.neighborhood||'—')+'</span><b>Ciudad</b><span>'+esc((d.city||'')+'/'+(d.state||''))+'</span></div>';
+      setLog('log-cep','OK','ok');
+    }catch(e){ setLog('log-cep',e.message,'err'); }
   };
 
   /* ---------- LEGAL ---------- */
-  $('#cp-legal').onclick = e => copy('Panel DIOS restringido exclusivamente a dominios propios declarados en MIS_DOMINIOS. Algunas lecturas usan proxies y APIs públicas externas; no enviar credenciales privadas.', e.currentTarget);
-  $('#apagar').onclick = () => { try{ localStorage.removeItem('dios_panel_state'); }catch(e){} setLog('log-legal', 'datos locales del panel borrados'); };
+  $('#cp-legal').onclick = e => copy('Panel DIOS SOC restringido a MIS_DOMINIOS.', e.currentTarget);
+  $('#apagar').onclick = () => { try{ localStorage.removeItem('dios_panel_state'); }catch(e){} setLog('log-legal','Datos locales borrados.','ok'); };
 })();
 </script>
 </body>
